@@ -1,0 +1,763 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Syslog 发送 · 发送记录重设计（脉冲 / 列表）</title>
+<style>
+/* ============ 设计令牌：暖纸白 paper / 暗色机架 rack ============ */
+:root{
+  --bg:#E8E7E1;--plate:#F8F7F3;--plate-2:#F0EFE9;--card:#FFFFFF;--field:#FFFFFF;
+  --line:#D6D4CB;--line-2:#C2C0B7;--dashed:#E3E1D8;
+  --ink:#1B1D20;--ink-2:#4D5158;--ink-3:#7C8088;
+  --accent:#FF4D00;--accent-hover:#E64400;--accent-soft:#FFF0E8;
+  --ok:#18794E;--ok-bright:#2FD27D;--ok-soft:#E6F5EC;
+  --warn:#B36800;--err:#D13B2B;--err-soft:#FCECE9;
+  --cfg-bg:#FBF5F0;--cfg-line:#E9CDBD;
+  --bezel:#191B1F;--bezel-2:#22252B;--bezel-line:#31353D;--bezel-ink:#F2F1EC;--bezel-dim:#8C919B;
+  --top-bg:#1A1C20;--top-line:#2C2F37;--top-ink:#F2F1EC;--top-ink2:#B4B8C1;--top-ink3:#767C87;
+  --tab-on:#F4F3EE;--tab-on-ink:#1B1D20;
+  --shadow:0 18px 48px rgba(15,17,20,.28),0 2px 8px rgba(15,17,20,.18);
+  --mono:Consolas,"SF Mono","JetBrains Mono","Cascadia Mono",Menlo,monospace;
+  --sans:"Inter","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+body.rack{
+  --bg:#131518;--plate:#1B1E23;--plate-2:#21242B;--card:#22262D;--field:#1D2027;
+  --line:#2D313A;--line-2:#3B404B;--dashed:#2A2E35;
+  --ink:#ECEBE6;--ink-2:#B2B7C0;--ink-3:#7E8592;
+  --accent:#FF4D00;--accent-hover:#FF6A33;--accent-soft:#34251E;
+  --ok:#3DD68C;--ok-bright:#2FD27D;--ok-soft:#1A2E25;
+  --warn:#E0A030;--err:#F0655A;--err-soft:#362220;
+  --cfg-bg:#221F1E;--cfg-line:#4A352A;
+  --bezel:#0F1114;--bezel-2:#17191E;--bezel-line:#272B33;--bezel-ink:#F2F1EC;--bezel-dim:#7F8691;
+  --top-bg:#0F1114;--top-line:#252932;
+  --tab-on:#262B35;--tab-on-ink:#F4F3EE;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#202226;}
+body{font-family:var(--sans);display:flex;align-items:flex-start;justify-content:center;color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font-family:inherit;border:0;background:none;cursor:pointer;color:inherit}
+#app{width:1400px;height:900px;background:var(--bg);position:relative;display:flex;flex-direction:column;overflow:hidden}
+
+/* ============ 顶部应用栏 ============ */
+.topbar{height:44px;flex:none;background:var(--top-bg);border-bottom:1px solid var(--top-line);display:flex;align-items:center;padding:0 10px 0 12px;gap:4px;color:var(--top-ink)}
+.brand{display:flex;align-items:center;gap:8px;padding-right:14px;margin-right:6px;border-right:1px solid var(--top-line);height:22px}
+.brand .logo{width:24px;height:24px;border-radius:6px;background:#25282E;border:1px solid #343841;display:flex;align-items:center;justify-content:center}
+.brand .logo img{width:17px;height:17px;object-fit:contain;display:block}
+.brand .bname{font-size:12.5px;font-weight:650;letter-spacing:.1px;white-space:nowrap}
+.brand .bver{font-size:9.5px;font-family:var(--mono);color:var(--top-ink3);white-space:nowrap}
+.nav{display:flex;align-items:center;gap:2px}
+.nav-item{font-size:12px;color:var(--top-ink2);padding:5px 10px;border-radius:5px;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.nav-item i{font-style:normal;font-size:8px;color:var(--top-ink3)}
+.nav-item:hover{background:#25282F;color:var(--top-ink)}
+.tabs{display:flex;align-items:center;gap:4px;margin-left:10px;flex:1;min-width:0}
+.tab{display:flex;align-items:center;gap:6px;height:28px;padding:0 9px;border-radius:5px;font-size:11.5px;color:var(--top-ink2);white-space:nowrap}
+.tab.on{background:var(--tab-on);color:var(--tab-on-ink);font-weight:600}
+.tab .tcode{font-family:var(--mono);font-size:9px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+.tab .tx{font-size:11px;color:var(--top-ink3);margin-left:2px}
+.tab.on .tx{color:#8C919B}
+.tb-right{display:flex;align-items:center;gap:4px;padding-left:8px}
+.set{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--top-ink2);padding:5px 8px;border-radius:5px;white-space:nowrap}
+.set svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round}
+
+/* ============ 页面头 ============ */
+.pagehead{height:46px;flex:none;display:flex;align-items:center;padding:0 14px;gap:14px;border-bottom:1px solid var(--line)}
+.ph-title{font-size:15px;font-weight:700;letter-spacing:.1px}
+.ph-sub{font-family:var(--mono);font-size:9.5px;color:var(--ink-3);letter-spacing:.9px;margin-left:2px}
+.seg{display:flex;align-items:center;gap:2px;background:transparent;padding:2px;border-radius:6px}
+.seg-item{font-size:12px;color:var(--ink-2);padding:4px 11px;border-radius:4px;white-space:nowrap}
+.seg-item.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 4px rgba(15,17,20,.10)}
+.seg-item b{font-family:var(--mono);font-size:10.5px;font-weight:600;margin-left:2px;color:var(--ink-3)}
+.grow{flex:1}
+.ghost{font-size:11.5px;color:var(--ink-2);padding:5px 9px;border-radius:4px;white-space:nowrap}
+.ghost:hover{background:var(--plate-2);color:var(--ink)}
+
+/* ============ 工作区 ============ */
+.workarea{flex:1;min-height:0;display:flex;gap:12px;padding:12px 14px}
+.plate{background:var(--plate);border:1px solid var(--line);border-radius:6px;display:flex;flex-direction:column;min-height:0}
+.plate.src{width:340px;flex:none}
+.plate.disp{flex:1;min-width:0}
+.p-hd{height:36px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line)}
+.p-no{font-family:var(--mono);font-size:10.5px;font-weight:700;color:var(--accent)}
+.p-title{font-size:12.5px;font-weight:650;color:var(--ink);white-space:nowrap}
+.p-en{font-family:var(--mono);font-size:9px;color:var(--ink-3);letter-spacing:.9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-state{font-family:var(--mono);font-size:10px;color:var(--ink-3);letter-spacing:.6px;white-space:nowrap}
+.p-state.live{color:var(--accent);font-weight:700}
+.src-bd{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:12px}
+.raw{flex:1;min-height:0;background:var(--field);border:1px solid var(--line-2);border-radius:5px;padding:10px 12px;font-family:var(--mono);font-size:12px;line-height:1.62;color:var(--ink);overflow:hidden;word-break:break-all}
+.chk{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.chk i{width:13px;height:13px;border-radius:3px;border:1.5px solid var(--line-2);display:flex;align-items:center;justify-content:center;flex:none}
+.chk.on i{background:var(--accent);border-color:var(--accent)}
+.chk.on i::after{content:"";width:7px;height:4px;border-left:1.6px solid #fff;border-bottom:1.6px solid #fff;transform:rotate(-45deg) translate(0.5px,-1px)}
+.parse-st{height:29px;flex:none;display:flex;align-items:center;gap:7px;padding:0 9px;background:var(--plate-2);border:1px solid var(--line);border-radius:4px}
+.led{width:6px;height:6px;border-radius:50%;flex:none}
+.led.g{background:var(--ok-bright)}
+.parse-st .txt{font-size:11px;color:var(--ink-2);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.parse-st .ms{font-family:var(--mono);font-size:10.5px;color:var(--ink-3)}
+.acts{display:flex;align-items:center;gap:7px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:26px;padding:0 10px;border-radius:5px;border:1px solid var(--line-2);background:var(--card);color:var(--ink);font-size:11px;font-weight:600;white-space:nowrap}
+.btn.sm{height:24px;padding:0 8px;font-size:11px}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--ink-2)}
+.btn.ghost:hover{background:var(--plate-2);color:var(--ink)}
+.btn.primary{height:32px;padding:0 16px;background:var(--accent);border-color:var(--accent);color:#fff;font-size:12.5px}
+.btn.primary:hover{background:var(--accent-hover)}
+.btn.primary:disabled{background:var(--plate-2);border-color:var(--line);color:var(--ink-3);cursor:default}
+.btn.danger{border-color:transparent;background:transparent;color:var(--err)}
+.btn.danger:hover{background:var(--err-soft)}
+.btn.danger:disabled{color:var(--ink-3)}
+.kv{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.kv-hd{display:flex;align-items:center;justify-content:space-between;flex:none;font-family:var(--mono);font-size:10.5px;color:var(--ink-3)}
+.kv-hd span:last-child{font-family:var(--sans);font-size:10px}
+.kv-row{display:flex;align-items:center;gap:8px;padding:2.5px 0;border-bottom:1px dashed var(--dashed);flex:none}
+.kv-k{width:84px;flex:none;font-family:var(--mono);font-size:10.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kv-v{flex:1;font-family:var(--mono);font-size:11px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 右栏 */
+.disp-bd{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:12px}
+.cfg{display:flex;flex:none;background:var(--cfg-bg);border:1px solid var(--cfg-line);border-radius:6px}
+.cfg-bar{width:3px;border-radius:2px;background:var(--accent);margin:8px 0 8px 8px;flex:none}
+.cfg-in{flex:1;min-width:0;padding:9px 10px 9px 10px;display:flex;flex-direction:column;gap:8px}
+.cfg-title{display:flex;align-items:center;gap:10px}
+.cfg-title b{font-size:12px;font-weight:700}
+.cfg-title span{font-size:11px;color:var(--ink-2)}
+.frow{display:flex;align-items:flex-end;gap:8px}
+.fcol{display:flex;flex-direction:column;gap:3px;min-width:0}
+.fcol label{font-size:10px;color:var(--ink-3);white-space:nowrap}
+.inp{height:30px;border:1px solid var(--line-2);border-radius:5px;background:var(--field);display:flex;align-items:center;padding:0 9px;font-size:12px;color:var(--ink);white-space:nowrap;overflow:hidden}
+.inp .ph{color:var(--ink-3);font-family:var(--mono);font-size:10px;margin-left:6px}
+.inp .caret{margin-left:auto;font-size:8px;color:var(--ink-3)}
+.rocker{display:inline-flex;align-items:center;gap:3px;padding:3px;background:#22242A;border:1px solid #15171B;border-radius:6px}
+.rocker span{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:4px;font-size:11.5px;font-weight:600;color:#9FA4AD;white-space:nowrap}
+.rocker span.on{background:#F7F6F1;color:#191B1F;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.rocker span.on::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.mode-note{font-size:10.5px;color:var(--ink-3)}
+.rates{display:flex;align-items:center;gap:4px;height:30px}
+.rate{height:26px;padding:0 8px;border-radius:4px;background:var(--card);border:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--ink-2);display:flex;align-items:center}
+.rate.on{background:var(--bezel);border-color:var(--bezel);color:#F2F1EC;font-weight:700}
+
+/* 发送的数据 */
+.data-hd{display:flex;align-items:center;gap:8px;height:24px;flex:none}
+.data-hd .t{font-size:12px;font-weight:700}
+.pager{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;color:var(--ink-3);border:1px solid var(--line);border-radius:4px;padding:1px 6px;background:var(--plate-2)}
+.badge-5424{font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:.5px;color:#F2F1EC;background:var(--bezel);padding:2px 7px;border-radius:3px}
+.data-meta{font-family:var(--mono);font-size:10px;color:var(--ink-3);white-space:nowrap}
+.copy{font-size:11px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.payload{flex:1;min-height:0;position:relative;background:var(--field);border:1px solid var(--line-2);border-radius:5px;padding:10px 12px 10px 16px;overflow:hidden}
+.payload::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--ok-bright)}
+.payload .line{font-family:var(--mono);font-size:12.5px;line-height:1.62;color:var(--ink);word-break:break-all}
+.summary{height:28px;flex:none;display:flex;align-items:center;gap:12px;background:var(--plate-2);border:1px solid var(--line);border-radius:4px;padding:0 9px;font-size:10.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden}
+.summary .k{color:var(--ink-3);margin-right:4px}
+.summary .v{font-family:var(--mono);font-weight:700;color:var(--ink)}
+.summary .v.ok{color:var(--ok)}
+.tune{height:28px;flex:none;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--plate-2);border:1px solid var(--line);border-radius:4px;font-size:11.5px;color:var(--ink-2)}
+.tune b{font-weight:700;color:var(--ink)}
+.tune i{font-style:normal;font-size:9px;color:var(--ink-3)}
+.tune span{font-size:11px;color:var(--ink-3)}
+.disp-ft{height:54px;flex:none;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 12px}
+.disp-ft .note{flex:1;font-size:11px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ============ 新版：底部「03 发送记录」固定嵌板条（46px，永不改变高度） ============ */
+.strip{height:46px;flex:none;display:flex;align-items:center;gap:12px;padding:0 14px;background:var(--bezel);border-top:1px solid var(--bezel-line);color:var(--bezel-ink);position:relative;z-index:5}
+.st-id{display:flex;align-items:center;gap:6px;flex:none}
+.st-no{font-family:var(--mono);font-size:10.5px;font-weight:700;color:var(--accent)}
+.st-title{font-size:12px;font-weight:650;color:var(--bezel-ink);white-space:nowrap}
+.st-en{font-family:var(--mono);font-size:9px;letter-spacing:.9px;color:var(--bezel-dim);white-space:nowrap}
+.st-div{width:1px;height:18px;background:var(--bezel-line);flex:none}
+.st-led{display:flex;align-items:center;gap:7px;flex:none;min-width:74px}
+.st-led .led{width:7px;height:7px}
+.st-led .word{font-size:12px;font-weight:650;white-space:nowrap;letter-spacing:.2px}
+.st-led.idle .led{background:#5A616D}
+.st-led.idle .word{color:var(--bezel-dim);font-weight:600}
+.st-led.live .led{background:var(--accent);box-shadow:0 0 0 0 rgba(255,77,0,.55);animation:ledpulse 1.4s ease-out infinite}
+.st-led.live .word{color:#FF7A45}
+.st-led.done .led{background:var(--ok-bright)}
+.st-led.done .word{color:var(--bezel-ink)}
+@keyframes ledpulse{0%{box-shadow:0 0 0 0 rgba(255,77,0,.55)}70%{box-shadow:0 0 0 6px rgba(255,77,0,0)}100%{box-shadow:0 0 0 0 rgba(255,77,0,0)}}
+
+/* 脉冲带视窗：只横向追加圆点，不换行、不撑高 */
+.scope{flex:1;min-width:0;height:28px;position:relative;background:#0F1114;border:1px solid var(--bezel-line);border-radius:5px;overflow:hidden}
+body.rack .scope{background:#0A0C0E}
+.scope-track{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;gap:5px;padding:0 10px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block;cursor:pointer;position:relative;transition:transform .12s}
+.dot:hover{transform:scale(1.35)}
+.dot.ok{background:var(--ok-bright)}
+.dot.fail{background:#F0655A}
+.dot.run{background:#7C8088;box-shadow:0 0 0 0 rgba(140,145,155,.55);animation:dotring 1.1s ease-out infinite}
+@keyframes dotring{0%{box-shadow:0 0 0 0 rgba(140,145,155,.55)}70%{box-shadow:0 0 0 4px rgba(140,145,155,0)}100%{box-shadow:0 0 0 0 rgba(140,145,155,0)}}
+.dot.first-run{background:#5A616D;box-shadow:0 0 0 2px rgba(140,145,155,.22)}
+.scope-more{position:absolute;left:0;top:0;bottom:0;display:none;align-items:center;gap:4px;padding:0 14px 0 12px;font-family:var(--mono);font-size:10px;font-weight:700;color:var(--bezel-dim);background:linear-gradient(90deg,#0F1114 55%,rgba(15,17,20,0));z-index:2;pointer-events:none}
+body.rack .scope-more{background:linear-gradient(90deg,#0A0C0E 55%,rgba(10,12,14,0))}
+.scope.has-more .scope-more{display:flex}
+.scope-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-family:var(--mono);letter-spacing:.3px;color:#5E6570;white-space:nowrap}
+.scope-empty b{font-weight:700}
+.lg-ok{color:var(--ok-bright)}
+.lg-fail{color:#F0655A}
+.lg-run{color:#9AA0AC}
+.scope.has-dots .scope-empty{display:none}
+
+/* 右侧计数 + 视图切换 */
+.st-counts{display:flex;align-items:center;gap:14px;flex:none}
+.cnt{display:flex;align-items:baseline;gap:5px;white-space:nowrap}
+.cnt em{font-style:normal;font-size:10.5px;color:var(--bezel-dim)}
+.cnt b{font-family:var(--mono);font-size:13px;font-weight:700;letter-spacing:.2px;font-variant-numeric:tabular-nums}
+.cnt b.c-ok{color:var(--ok-bright)}
+.cnt b.c-fail{color:#F0655A}
+.cnt b.c-run{color:#C9CDD4}
+.cnt b.c-zero{color:#5A616D}
+.seg-dark{display:inline-flex;align-items:center;gap:3px;padding:3px;background:var(--bezel-2);border:1px solid #15171B;border-radius:6px;flex:none}
+body.rack .seg-dark{border-color:#252932}
+.seg-dark button{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 10px;border-radius:4px;font-size:11px;font-weight:600;color:#9FA4AD;white-space:nowrap}
+.seg-dark button:hover{color:#E6E6E2}
+.seg-dark button.on{background:#F7F6F1;color:#191B1F;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+
+/* 悬浮提示（圆点悬停） */
+.tip{position:absolute;z-index:60;pointer-events:none;display:none;padding:6px 9px;border-radius:5px;background:#0B0D10;border:1px solid #2C3038;box-shadow:0 8px 20px rgba(0,0,0,.35);font-family:var(--mono);font-size:10.5px;color:#E7E8EA;white-space:nowrap}
+.tip b{font-weight:700}
+.tip.show{display:block}
+
+/* ============ 弹层：发送日志（列表视图） ============ */
+.backdrop{position:absolute;inset:0;z-index:40;background:rgba(13,15,18,.46);display:none;align-items:flex-start;justify-content:center}
+.backdrop.open{display:flex}
+.modal{width:1020px;margin-top:118px;background:var(--card);border:1px solid var(--line-2);border-radius:8px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+.m-hd{height:54px;flex:none;display:flex;align-items:center;gap:8px;padding:0 16px 0 18px;border-bottom:1px solid var(--line);background:var(--plate)}
+.m-no{font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent)}
+.m-title{font-size:15px;font-weight:700;color:var(--ink);letter-spacing:.1px}
+.m-en{font-family:var(--mono);font-size:9.5px;color:var(--ink-3);letter-spacing:.9px}
+.m-hd .btn{margin-left:6px}
+/* 读数带（黑底仪表，与底部嵌板同一材质） */
+.readout{flex:none;height:44px;margin:12px 16px 0;display:flex;align-items:center;gap:16px;padding:0 14px;background:var(--bezel);border:1px solid var(--bezel-line);border-radius:6px;color:var(--bezel-ink)}
+.ro{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.ro em{font-style:normal;font-size:10.5px;color:var(--bezel-dim)}
+.ro b{font-family:var(--mono);font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.2px}
+.ro b.r-ok{color:var(--ok-bright)}
+.ro b.r-fail{color:#F0655A}
+.ro b.r-run{color:#C9CDD4}
+.ro b.r-zero{color:#5A616D}
+.ro b.r-txt{font-size:11.5px;font-weight:600;letter-spacing:0}
+.ro-sep{width:1px;height:16px;background:var(--bezel-line);flex:none}
+/* 过滤 */
+.m-filters{flex:none;height:46px;display:flex;align-items:center;gap:8px;padding:0 16px}
+.chips{display:flex;align-items:center;gap:5px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:5px;font-size:11.5px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.chip b{font-family:var(--mono);font-size:10.5px;font-weight:700;color:var(--ink-3);margin-left:1px}
+.chip:hover{background:var(--plate-2);color:var(--ink)}
+.chip.on{background:var(--bezel);color:#F2F1EC}
+.chip.on b{color:#A9AEB8}
+.chip .cd{width:7px;height:7px;border-radius:50%;display:inline-block}
+.chip .cd.f{background:#F0655A}
+.chip.on .cd.f{background:#F0655A}
+.m-filters .chk{font-size:11px;color:var(--ink-2)}
+/* 表头 */
+.thead{flex:none;height:30px;display:grid;grid-template-columns:66px 108px 98px 62px 92px 1fr;align-items:center;padding:0 18px;background:var(--plate);border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:.8px;color:var(--ink-3)}
+/* 行区 */
+.rows{flex:none;height:440px;overflow:hidden;position:relative;background:var(--card)}
+.rrow{height:36px;display:grid;grid-template-columns:66px 108px 98px 62px 92px 1fr;align-items:center;padding:0 18px;border-bottom:1px solid var(--dashed);font-family:var(--mono);font-size:11.5px;color:var(--ink);cursor:pointer;background:var(--card)}
+.rrow:hover{background:var(--plate)}
+.rrow .c-seq{color:var(--ink-3);font-weight:700;font-size:11px}
+.rrow .c-time{color:var(--ink-2);font-size:11px}
+.rrow .c-st{display:inline-flex;align-items:center;gap:6px;font-family:var(--sans);font-size:11px;font-weight:650;white-space:nowrap}
+.rrow .c-st .dot{width:7px;height:7px;cursor:inherit;animation:none;box-shadow:none;transform:none}
+.rrow .c-st.ok{color:var(--ok)}
+.rrow .c-st.fail{color:var(--err)}
+.rrow .c-st.run{color:var(--ink-3)}
+.rrow .c-bytes{color:var(--ink-2);font-size:11px}
+.rrow .c-fnv{color:var(--ink-3);font-size:10.5px;letter-spacing:.3px}
+.rrow .c-msg{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:8px;font-size:11.5px}
+.rrow.fail{background:var(--err-soft);box-shadow:inset 2px 0 0 var(--err);height:56px;grid-template-rows:36px 20px;grid-template-areas:"seq time st bytes fnv msg" "err err err err err err"}
+.rrow.fail:hover{filter:brightness(.985)}
+.rrow.fail .c-seq{grid-area:seq;align-self:center}
+.rrow.fail .c-time{grid-area:time;align-self:center}
+.rrow.fail .c-st{grid-area:st;align-self:center}
+.rrow.fail .c-bytes{grid-area:bytes;align-self:center}
+.rrow.fail .c-fnv{grid-area:fnv;align-self:center}
+.rrow.fail .c-msg{grid-area:msg;align-self:center}
+.rrow .c-err{grid-area:err;align-self:start;font-size:10.5px;color:var(--err);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:6px}
+.rrow .c-err::before{content:"└ 错误 ";font-weight:700;letter-spacing:.2px}
+.rrow.sys{height:30px;background:var(--card);cursor:default;font-size:11px;color:var(--ink-2)}
+.rrow.sys:hover{background:var(--card)}
+.rrow.sys .c-seq{color:var(--accent);font-size:9.5px;font-weight:700;letter-spacing:.6px}
+.rrow.sys .c-time{color:var(--ink-3)}
+.syspill{display:inline-flex;align-items:center;justify-content:center;padding:1px 5px;border:1px solid rgba(255,77,0,.45);border-radius:3px;font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.6px;color:var(--accent)}
+.rrow .c-msg.dim{color:var(--ink-2)}
+.rrow.sel{background:var(--plate-2)}
+.rdetail{background:var(--plate-2);border-bottom:1px solid var(--line);padding:10px 18px 11px 84px;display:flex;flex-direction:column;gap:6px}
+.rd-row{display:flex;gap:10px;align-items:baseline}
+.rd-k{width:44px;flex:none;font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:.6px;color:var(--ink-3)}
+.rd-v{flex:1;font-family:var(--mono);font-size:11.5px;line-height:1.6;color:var(--ink);word-break:break-all}
+.rd-v.err{color:var(--err)}
+.rd-meta{display:flex;align-items:center;gap:18px;font-family:var(--mono);font-size:10.5px;color:var(--ink-3);flex-wrap:wrap}
+.rd-meta b{color:var(--ink-2);font-weight:700}
+.m-ft{flex:none;height:38px;display:flex;align-items:center;gap:10px;padding:0 18px;border-top:1px solid var(--line);background:var(--plate);font-size:10.5px;color:var(--ink-3)}
+.m-ft .dotsep{width:3px;height:3px;border-radius:50%;background:var(--ink-3);display:inline-block;margin:0 2px}
+.m-ft .mono{font-family:var(--mono)}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== 顶部应用栏（既有） ===== -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo"><img src="assets/brand_white.png" alt=""></span>
+      <span class="bname">IT Ops Toolkit</span><span class="bver">vtest</span>
+    </div>
+    <nav class="nav">
+      <span class="nav-item">首页</span>
+      <span class="nav-item">工具矩阵 <i>▾</i></span>
+      <span class="nav-item">最近配置 <i>▾</i></span>
+    </nav>
+    <div class="tabs">
+      <div class="tab on"><span class="tcode">TX</span><span>Syslog 发送</span><span class="tx">×</span></div>
+    </div>
+    <div class="tb-right">
+      <span class="set"><svg viewBox="0 0 16 16"><path d="M2 5h7M12 5h2M2 11h2M7 11h7"/><circle cx="10.5" cy="5" r="1.7"/><circle cx="5.5" cy="11" r="1.7"/></svg>设置</span>
+    </div>
+  </header>
+
+  <!-- ===== 页面头（既有） ===== -->
+  <div class="pagehead">
+    <span class="ph-title">Syslog 发送</span>
+    <span class="ph-sub">FIELD REPLAY · RFC 3164 / 5424</span>
+    <div class="seg"><span class="seg-item on">发送台</span><span class="seg-item">配置档 <b>0</b></span></div>
+    <div class="grow"></div>
+    <span class="ghost">完整配置</span>
+    <span class="ghost">脚本参数</span>
+  </div>
+
+  <!-- ===== 双栏工作台（既有，静态示意） ===== -->
+  <main class="workarea">
+    <section class="plate src">
+      <div class="p-hd">
+        <span class="p-no">01</span><span class="p-title">原始报文源</span><span class="p-en">INGRESS</span>
+        <span class="grow"></span>
+        <span class="chk on"><i></i>粘贴即解析</span>
+      </div>
+      <div class="src-bd">
+        <div class="raw">&lt;134&gt;1 2024-09-10T19:14:55.000002+08:00 出口防火墙 出口防火墙 9828 - - devid="3" dname="出口防火墙" type="dns" severity="info" dns_domain="self.events.data.microsoft.com" dns_len="48" time="1725966895"</div>
+        <div class="parse-st">
+          <span class="led g"></span>
+          <span class="txt">本地解析完成 · RFC5424 · local0 / info · 未发包</span>
+          <span class="ms">0.00 ms</span>
+        </div>
+        <div class="acts">
+          <span class="btn sm">重新解析</span>
+          <span class="btn sm ghost">填入示例</span>
+          <span class="grow"></span>
+          <span class="btn sm">解析并填充</span>
+        </div>
+        <div class="kv">
+          <div class="kv-hd"><span>字段与 KV 提取</span><span>最多预览前 20 项</span></div>
+          <div class="kv-row"><span class="kv-k">PRI</span><span class="kv-v">134 (16×8+6)</span></div>
+          <div class="kv-row"><span class="kv-k">TIME</span><span class="kv-v">2024-09-10T19:14:55.000002+08:00</span></div>
+          <div class="kv-row"><span class="kv-k">HOST</span><span class="kv-v">出口防火墙</span></div>
+          <div class="kv-row"><span class="kv-k">APP/TAG</span><span class="kv-v">出口防火墙</span></div>
+          <div class="kv-row"><span class="kv-k">PROCID</span><span class="kv-v">9828</span></div>
+          <div class="kv-row"><span class="kv-k">devid</span><span class="kv-v">3</span></div>
+          <div class="kv-row"><span class="kv-k">dname</span><span class="kv-v">出口防火墙</span></div>
+          <div class="kv-row"><span class="kv-k">dns_domain</span><span class="kv-v">self.events.data.microsoft.com</span></div>
+          <div class="kv-row"><span class="kv-k">dns_len</span><span class="kv-v">48</span></div>
+          <div class="kv-row"><span class="kv-k">severity</span><span class="kv-v">info</span></div>
+          <div class="kv-row"><span class="kv-k">time</span><span class="kv-v">1725966895</span></div>
+          <div class="kv-row"><span class="kv-k">type</span><span class="kv-v">dns</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="plate disp">
+      <div class="p-hd">
+        <span class="p-no">02</span><span class="p-title">数据与发送</span><span class="p-en">FORMAT · PAYLOAD · DISPATCH</span>
+        <span class="grow"></span>
+        <span class="p-state" id="dispState">STANDBY</span>
+      </div>
+      <div class="disp-bd">
+        <!-- 发送配置带 -->
+        <div class="cfg">
+          <div class="cfg-bar"></div>
+          <div class="cfg-in">
+            <div class="cfg-title"><b>发送配置</b><span>已填好默认值，通常只核对目标地址、端口与格式即可直接发送</span></div>
+            <div class="frow">
+              <div class="fcol" style="flex:1.6"><label>目标地址 host</label><div class="inp">127.0.0.1</div></div>
+              <div class="fcol" style="width:72px"><label>端口 port</label><div class="inp">1514</div></div>
+              <div class="fcol" style="width:88px"><label>协议 transport</label><div class="inp">udp</div></div>
+              <div class="fcol" style="flex:1.5"><label>格式 format</label><div class="inp">RFC 5424 (推荐)<span class="caret">▾</span></div></div>
+              <div class="fcol" style="flex:1.05"><label>配置名称 name</label><div class="inp">default</div></div>
+            </div>
+            <div class="frow" style="gap:12px">
+              <div class="fcol" style="gap:4px">
+                <div class="rocker"><span class="on">原样字节（默认）</span><span>按解析结果重新生成</span></div>
+                <div class="mode-note">除目标与端口外，头 / BOM / 正文一字不动</div>
+              </div>
+              <div class="grow"></div>
+              <div class="fcol" style="width:150px"><label>停止方式</label><div class="inp">持续发送，直到手动…<span class="caret">▾</span></div></div>
+              <div class="fcol"><label>速率上限 /s</label>
+                <div class="rates"><span class="rate">20</span><span class="rate on">50</span><span class="rate">200</span><span class="rate">1k</span><span class="rate">5k</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 发送的数据 -->
+        <div class="data-hd">
+          <span class="t">发送的数据</span>
+          <span class="pager">‹ 1 / 1 ›</span>
+          <span class="badge-5424">RFC 5424</span>
+          <span class="grow"></span>
+          <span class="data-meta">213 B · FNV-1A 997B636A</span>
+          <span class="copy">复制原文</span>
+        </div>
+        <div class="payload"><div class="line">&lt;134&gt;1 2024-09-10T19:14:55.000002+08:00 出口防火墙 出口防火墙 9828 - - devid="3" dname="出口防火墙" type="dns" severity="info" dns_domain="self.events.data.microsoft.com" dns_len="48" time="1725966895"</div></div>
+        <div class="summary"><span><e class="k">正文</e><b class="v">键值对(KV) · 7 字段</b></span><span><e class="k">级别</e><b class="v">local7 / info</b></span><span><e class="k">BOM</e><b class="v">有</b></span><span><e class="k">共</e><b class="v">1 条</b></span><span><e class="k">主机</e><b class="v">出口防火墙</b></span><span><e class="k">应用</e><b class="v">出口防火墙</b></span><span><e class="k">PROCID</e><b class="v">9828</b></span><span><e class="k">MSGID</e><b class="v">-</b></span></div>
+        <div class="tune"><i>▸</i><b>微调</b><span>主机 / 应用 / Facility / Severity / 正文（默认不动）</span></div>
+      </div>
+      <!-- 底部动作条（既有，仅状态随发送变化） -->
+      <div class="disp-ft">
+        <span class="btn sm">预览报文</span>
+        <span class="note" id="ftNote">除目标与端口外，头 / BOM / 正文一字不动</span>
+        <button class="btn primary" id="btnStart">开始发送</button>
+        <button class="btn danger" id="btnStop" disabled>停止</button>
+        <span class="btn">保存配置档</span>
+        <span class="btn danger">删除配置档</span>
+        <span class="btn">自检</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== 新版：03 发送记录（固定 46px 嵌板条；脉冲视图 / 列表入口） ===== -->
+  <footer class="strip" id="strip">
+    <div class="st-id"><span class="st-no">03</span><span class="st-title">发送记录</span><span class="st-en">DISPATCH LOG</span></div>
+    <div class="st-div"></div>
+    <div class="st-led idle" id="stLed"><span class="led"></span><span class="word" id="stWord">就绪</span></div>
+    <div class="scope" id="scope">
+      <div class="scope-more" id="scopeMore"><span id="scopeMoreN">+0</span></div>
+      <div class="scope-track" id="track"></div>
+      <div class="scope-empty" id="scopeEmpty">尚未发送 · 点击「开始发送」后，这里每个点 = 一条报文（<b class="lg-ok">绿</b> 成功 / <b class="lg-fail">红</b> 失败 / <b class="lg-run">灰</b> 发送中）</div>
+    </div>
+    <div class="st-counts">
+      <span class="cnt"><em>成功</em><b class="c-ok" id="cOk">0</b></span>
+      <span class="cnt"><em>失败</em><b class="c-zero" id="cFail">0</b></span>
+      <span class="cnt"><em>进行中</em><b class="c-zero" id="cRun">0</b></span>
+    </div>
+    <div class="seg-dark" id="viewToggle">
+      <button data-view="pulse" class="on">脉冲</button>
+      <button data-view="list">列表 ↗</button>
+    </div>
+  </footer>
+
+  <!-- 悬浮提示 -->
+  <div class="tip" id="tip"></div>
+
+  <!-- ===== 弹层：03 发送日志（列表视图） ===== -->
+  <div class="backdrop" id="backdrop">
+    <div class="modal" id="modal" role="dialog" aria-label="发送日志">
+      <div class="m-hd">
+        <span class="m-no">03</span><span class="m-title">发送日志</span><span class="m-en" id="mRun">DISPATCH LOG · 运行 #12</span>
+        <span class="grow"></span>
+        <button class="btn sm" id="mCopy">复制全部</button>
+        <button class="btn sm ghost" id="mClear">清空</button>
+        <button class="btn sm ghost" id="mClose">关闭 ESC</button>
+      </div>
+      <div class="readout" id="readout"></div>
+      <div class="m-filters">
+        <div class="chips" id="chips"></div>
+        <span class="grow"></span>
+        <span class="chk on" id="followChk"><i></i>自动跟随最新</span>
+      </div>
+      <div class="thead"><span>SEQ</span><span>时间</span><span>状态</span><span>字节</span><span>指纹 FNV</span><span>报文 / 系统事件</span></div>
+      <div class="rows" id="rows"></div>
+      <div class="m-ft">
+        <span>最近 500 条 · 更早的已滚动丢弃</span><span class="dotsep"></span><span>列表虚拟滚动，只渲染可见行</span>
+        <span class="grow"></span>
+        <span>点击行展开 / 收起完整报文</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+ * 原型状态与交互（仅用于设计评审：开始发送 = 模拟发送，20 条/秒）
+ * ============================================================ */
+const MSG = '<134>1 2024-09-10T19:14:55.000002+08:00 出口防火墙 出口防火墙 9828 - - devid="3" dname="出口防火墙" type="dns" severity="info" dns_domain="self.events.data.microsoft.com" dns_len="48" time="1725966895"';
+const BYTES = 213;
+function fnvOf(seq){
+  let h = 0x811c9dc5 ^ (seq * 2654435761);
+  h = (h >>> 0);
+  let s = '';
+  for (let i = 0; i < 4; i++){ h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0; s += (h & 0xff).toString(16).padStart(2,'0'); }
+  return s.toUpperCase();
+}
+function pad(n,w){ return String(n).padStart(w,'0'); }
+function fmtT(ms){ const d = new Date(ms); return pad(d.getHours(),2)+':'+pad(d.getMinutes(),2)+':'+pad(d.getSeconds(),2)+'.'+pad(d.getMilliseconds(),3); }
+
+const S = {
+  sending: false,
+  pulses: [],          // {seq, ms, st:'ok'|'fail'|'run', bytes, fnv, text, err}
+  sys: [],             // {ms, lvl, text}
+  t0: 0,
+  lastSysLog: 0,
+  timer: null,
+  listOpen: false,     // 列表视图（弹层）
+  filter: 'all',
+  expand: null,
+  autoFollow: true,
+  run: 12,
+};
+
+function reset(){ S.pulses = []; S.sys = []; S.expand = null; S.lastSysLog = 0; }
+
+function pushPulse(st, opts){
+  const seq = S.pulses.length + 1;
+  const ms = S.t0 + (seq - 1) * 50;
+  const p = Object.assign({seq, ms, st, bytes: BYTES, fnv: fnvOf(seq), text: MSG, err: ''}, opts || {});
+  if (st === 'fail') p.err = p.err || 'write udp 127.0.0.1:1514: sendto: connection refused';
+  S.pulses.push(p);
+  return p;
+}
+function pushSys(lvl, ms, text){ S.sys.push({ms, lvl, text}); }
+
+/* 开始发送（模拟 20/s） */
+function startSend(){
+  if (S.sending) return;
+  reset();
+  S.sending = true; S.t0 = Date.now();
+  pushSys('ok', S.t0, 'Syslog 发送已启动：127.0.0.1:1514/udp，模板 1 条，速率上限 50 条/秒');
+  S.lastSysLog = S.t0;
+  let n = 0;
+  const tick = () => {
+    if (!S.sending) return;
+    n++;
+    // 让设计稿里能看到：第 7 条失败、第 21 条失败，其余成功；最后保留一条「发送中」的灰点
+    const st = (n === 7 || n === 21) ? 'fail' : 'ok';
+    pushPulse(st);
+    const now = Date.now();
+    const sentOk = S.pulses.filter(p => p.st === 'ok').length;
+    if (now - S.lastSysLog >= 1000){
+      S.lastSysLog = now;
+      pushSys('info', now, '已发送 ' + sentOk + ' 条（seq=' + n + '，最近 severity=info，报文 ' + BYTES + ' 字节）');
+    }
+    renderAll();
+  };
+  S.timer = setInterval(tick, 50);
+  renderAll();
+}
+function stopSend(){
+  if (!S.sending) return;
+  S.sending = false; clearInterval(S.timer); S.timer = null;
+  const sent = S.pulses.length;
+  pushSys('warn', Date.now(), 'Syslog 发送已停止（共发送 ' + sent + ' 条）');
+  renderAll();
+}
+
+/* 视图切换 */
+function openList(seq){
+  S.listOpen = true;
+  if (seq != null){ S.expand = seq; S.filter = 'all'; }
+  renderAll();
+}
+function closeList(){ S.listOpen = false; renderAll(); }
+
+/* ============ 渲染：底部嵌板条 ============ */
+function renderStrip(){
+  const ok = S.pulses.filter(p => p.st === 'ok').length;
+  const fail = S.pulses.filter(p => p.st === 'fail').length;
+  const run = S.pulses.filter(p => p.st === 'run').length;
+  // LED 状态
+  const led = document.getElementById('stLed'), word = document.getElementById('stWord');
+  led.className = 'st-led ' + (S.sending ? 'live' : (S.pulses.length ? 'done' : 'idle'));
+  word.textContent = S.sending ? '发送中' : (S.pulses.length ? '已停止' : '就绪');
+  // 计数
+  const cOk = document.getElementById('cOk'), cFail = document.getElementById('cFail'), cRun = document.getElementById('cRun');
+  cOk.textContent = ok; cFail.textContent = fail; cRun.textContent = run;
+  cOk.className = ok ? 'c-ok' : 'c-zero';
+  cFail.className = fail ? 'c-fail' : 'c-zero';
+  cRun.className = run ? 'c-run' : 'c-zero';
+  // 圆点（最新在右）：按视窗容量只保留最近 N 个点，更早的归并为左侧「+N」，DOM 数量恒定
+  const scope = document.getElementById('scope'), track = document.getElementById('track');
+  scope.classList.toggle('has-dots', S.pulses.length > 0);
+  const cap = Math.max(1, Math.floor((scope.clientWidth - 20) / 14));
+  const startIdx = Math.max(0, S.pulses.length - cap);
+  let html = '';
+  for (let i = startIdx; i < S.pulses.length; i++){
+    const p = S.pulses[i];
+    html += '<i class="dot ' + p.st + '" data-seq="' + p.seq + '"></i>';
+  }
+  track.innerHTML = html;
+  scope.classList.toggle('has-more', startIdx > 0);
+  if (startIdx > 0) document.getElementById('scopeMoreN').textContent = '+' + startIdx;
+  // 视图切换 active
+  document.querySelectorAll('#viewToggle button').forEach(b => b.classList.toggle('on', b.dataset.view === (S.listOpen ? 'list' : 'pulse')));
+}
+
+/* ============ 渲染：动作条 + 面板头状态 ============ */
+function renderActions(){
+  const start = document.getElementById('btnStart'), stop = document.getElementById('btnStop');
+  const note = document.getElementById('ftNote'), ds = document.getElementById('dispState');
+  start.disabled = S.sending;
+  stop.disabled = !S.sending;
+  if (S.sending){ note.textContent = '发送中… 停止按钮随时可停'; ds.textContent = '● 发送中'; ds.className = 'p-state live'; }
+  else { note.textContent = '除目标与端口外，头 / BOM / 正文一字不动'; ds.textContent = 'STANDBY'; ds.className = 'p-state'; }
+}
+
+/* ============ 渲染：列表弹层 ============ */
+function renderModal(){
+  const bd = document.getElementById('backdrop');
+  bd.classList.toggle('open', S.listOpen);
+  if (!S.listOpen) return;
+  const ok = S.pulses.filter(p => p.st === 'ok').length;
+  const fail = S.pulses.filter(p => p.st === 'fail').length;
+  const run = S.pulses.filter(p => p.st === 'run').length;
+  const total = S.pulses.length;
+  // 运行读数
+  const used = total ? (total * 50) : 0;
+  const usedStr = pad(Math.floor(used / 1000 / 60), 2) + ':' + pad(Math.floor(used / 1000) % 60, 2) + '.' + Math.floor((used % 1000) / 100);
+  document.getElementById('readout').innerHTML =
+    '<div class="ro"><em>成功</em><b class="' + (ok ? 'r-ok' : 'r-zero') + '">' + ok + '</b></div>' +
+    '<div class="ro"><em>失败</em><b class="' + (fail ? 'r-fail' : 'r-zero') + '">' + fail + '</b></div>' +
+    '<div class="ro"><em>进行中</em><b class="' + (run ? 'r-run' : 'r-zero') + '">' + run + '</b></div>' +
+    '<span class="ro-sep"></span>' +
+    '<div class="ro"><em>共</em><b>' + total + ' 条</b></div>' +
+    '<div class="ro"><em>用时</em><b>' + usedStr + '</b></div>' +
+    '<div class="ro"><em>速率上限</em><b class="r-txt">50 条/s</b></div>' +
+    '<span class="grow"></span>' +
+    '<div class="ro"><em>目标</em><b class="r-txt">127.0.0.1:1514 / UDP</b></div>';
+  document.getElementById('mRun').textContent = 'DISPATCH LOG · 运行 #' + S.run + (S.sending ? ' · LIVE' : '');
+
+  // 过滤 chips
+  const sysCount = S.sys.length;
+  document.getElementById('chips').innerHTML =
+    '<button class="chip' + (S.filter === 'all' ? ' on' : '') + '" data-f="all">全部 <b>' + (total + sysCount) + '</b></button>' +
+    '<button class="chip' + (S.filter === 'fail' ? ' on' : '') + '" data-f="fail"><i class="cd f"></i>失败 <b>' + fail + '</b></button>' +
+    '<button class="chip' + (S.filter === 'sys' ? ' on' : '') + '" data-f="sys">系统事件 <b>' + sysCount + '</b></button>';
+
+  // 行（合并报文与系统事件，按时间排序）
+  let items = [];
+  if (S.filter !== 'sys') for (const p of S.pulses) items.push({kind: 'pulse', ms: p.ms, p});
+  if (S.filter !== 'fail') for (const e of S.sys) items.push({kind: 'sys', ms: e.ms, e});
+  items.sort((a, b) => a.ms - b.ms || (a.kind === 'sys' ? -1 : 1));
+  // 只展示尾部可见区（虚拟滚动的视觉结果）
+  const rowsEl = document.getElementById('rows');
+  const H = 440;
+  let used2 = 0, vis = [];
+  for (let i = items.length - 1; i >= 0; i--){
+    const it = items[i];
+    let h = 36;
+    if (it.kind === 'sys') h = 30;
+    else if (it.p.st === 'fail') h = 56;
+    if (it.kind === 'pulse' && S.expand === it.p.seq) h += 102;
+    if (used2 + h > H + 1) break;
+    used2 += h; vis.unshift(it);
+  }
+  // 若顶部剩余空间不足（未填满），不加填充（自动跟随底部）
+  let html = '';
+  for (const it of vis){
+    const t = fmtT(it.ms);
+    if (it.kind === 'sys'){
+      html += '<div class="rrow sys"><span class="c-seq"><span class="syspill">SYS</span></span><span class="c-time">' + t + '</span><span></span><span></span><span></span><span class="c-msg dim">' + esc(it.e.text) + '</span></div>';
+      continue;
+    }
+    const p = it.p;
+    const sel = S.expand === p.seq;
+    const stCls = p.st === 'ok' ? 'ok' : p.st === 'fail' ? 'fail' : 'run';
+    const stTxt = p.st === 'ok' ? '成功' : p.st === 'fail' ? '失败' : '发送中';
+    if (p.st === 'fail'){
+      html += '<div class="rrow fail' + (sel ? ' sel' : '') + '" data-seq="' + p.seq + '">' +
+        '<span class="c-seq">#' + pad(p.seq, 4) + '</span><span class="c-time">' + t + '</span>' +
+        '<span class="c-st fail"><i class="dot fail"></i>' + stTxt + '</span>' +
+        '<span class="c-bytes">' + p.bytes + ' B</span><span class="c-fnv">' + p.fnv + '</span>' +
+        '<span class="c-msg">' + esc(p.text) + '</span>' +
+        '<span class="c-err">' + esc(p.err) + '</span></div>';
+    } else {
+      html += '<div class="rrow' + (sel ? ' sel' : '') + '" data-seq="' + p.seq + '">' +
+        '<span class="c-seq">#' + pad(p.seq, 4) + '</span><span class="c-time">' + t + '</span>' +
+        '<span class="c-st ' + stCls + '"><i class="dot ' + p.st + '"></i>' + stTxt + '</span>' +
+        '<span class="c-bytes">' + p.bytes + ' B</span><span class="c-fnv">' + p.fnv + '</span>' +
+        '<span class="c-msg">' + esc(p.text) + '</span></div>';
+    }
+    if (sel){
+      html += '<div class="rdetail">' +
+        '<div class="rd-row"><span class="rd-k">报文</span><span class="rd-v">' + esc(p.text) + '</span></div>' +
+        '<div class="rd-meta"><span>目标 <b>127.0.0.1:1514 / UDP</b></span><span>字节 <b>' + p.bytes + ' B</b></span><span>指纹 <b>FNV-1A ' + p.fnv + '</b></span><span>语义 <b>原样字节</b></span>' +
+        (p.st === 'fail' ? '<span>结果 <b style="color:var(--err)">写入 socket 失败，未发出</b></span>' : '') + '</div>' +
+      '</div>';
+    }
+  }
+  rowsEl.innerHTML = html;
+}
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function renderAll(){ renderStrip(); renderActions(); renderModal(); }
+
+/* ============ 事件绑定 ============ */
+document.getElementById('btnStart').addEventListener('click', startSend);
+document.getElementById('btnStop').addEventListener('click', stopSend);
+document.getElementById('viewToggle').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.view === 'list') openList(); else closeList();
+});
+document.getElementById('mClose').addEventListener('click', closeList);
+document.getElementById('mClear').addEventListener('click', () => { if (!S.sending){ reset(); renderAll(); } });
+document.getElementById('mCopy').addEventListener('click', () => { /* 演示：复制全部 */ });
+document.getElementById('followChk').addEventListener('click', e => { S.autoFollow = !S.autoFollow; e.currentTarget.classList.toggle('on', S.autoFollow); });
+document.getElementById('backdrop').addEventListener('mousedown', e => { if (e.target === e.currentTarget) closeList(); });
+document.getElementById('chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.filter = b.dataset.f; S.expand = null; renderModal(); });
+document.getElementById('rows').addEventListener('click', e => {
+  const r = e.target.closest('.rrow[data-seq]'); if (!r) return;
+  const seq = +r.dataset.seq; S.expand = (S.expand === seq) ? null : seq; renderModal();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.listOpen) closeList(); });
+
+/* 圆点悬停提示 / 点击 → 列表并展开该条 */
+const tip = document.getElementById('tip');
+function showTip(el){
+  const seq = +el.dataset.seq; const p = S.pulses.find(x => x.seq === seq); if (!p) return;
+  const stTxt = p.st === 'ok' ? '<b class="lg-ok">成功</b>' : p.st === 'fail' ? '<b class="lg-fail">失败</b>' : '<b class="lg-run">发送中</b>';
+  tip.innerHTML = '#' + pad(p.seq, 4) + ' · ' + fmtT(p.ms) + ' · ' + stTxt + ' · ' + p.bytes + ' B' + (p.st === 'fail' ? ' · ' + esc(p.err) : '');
+  const r = el.getBoundingClientRect(), a = document.getElementById('app').getBoundingClientRect();
+  tip.classList.add('show');
+  const tw = tip.offsetWidth;
+  let left = r.left - a.left + r.width / 2 - tw / 2;
+  left = Math.max(8, Math.min(left, 1400 - tw - 8));
+  tip.style.left = left + 'px'; tip.style.top = (r.top - a.top - 34) + 'px';
+}
+document.getElementById('track').addEventListener('mouseover', e => { const d = e.target.closest('.dot'); if (d) showTip(d); });
+document.getElementById('track').addEventListener('mouseout', e => { const d = e.target.closest('.dot'); if (d) tip.classList.remove('show'); });
+document.getElementById('track').addEventListener('click', e => { const d = e.target.closest('.dot'); if (d){ tip.classList.remove('show'); openList(+d.dataset.seq); } });
+
+/* ============================================================
+ * 设计稿演示入口：window.__demo('idle'|'sending'|'list'|'dark-…')
+ * ============================================================ */
+window.__demo = function(name){
+  if (S.timer){ clearInterval(S.timer); S.timer = null; }
+  S.sending = false; S.listOpen = false; document.body.classList.remove('rack');
+  if (name === 'idle'){ reset(); renderAll(); return; }
+  if (name === 'dark-idle'){ reset(); document.body.classList.add('rack'); renderAll(); return; }
+  // 构造一段固定的「运行 #12」历史：共 129 条，第 38、126 条失败，第 129 条发送中
+  reset();
+  S.run = 12;
+  const base = Date.now() - 7000;
+  S.t0 = base;
+  pushSys('ok', base, 'Syslog 发送已启动：127.0.0.1:1514/udp，模板 1 条，速率上限 50 条/秒');
+  for (let i = 1; i <= 128; i++) pushPulse(i === 38 || i === 126 ? 'fail' : 'ok');
+  // 系统事件（每秒一条进度读数）
+  const mid = S.pulses[59].ms, mid2 = S.pulses[119].ms;
+  pushSys('info', mid, '已发送 60 条（seq=60，最近 severity=info，报文 213 字节）');
+  pushSys('info', mid2, '已发送 120 条（seq=120，最近 severity=info，报文 213 字节）');
+  pushSys('info', S.pulses[126].ms + 20, '已发送 125 条（seq=125，最近 severity=info，报文 213 字节）');
+  if (name === 'done'){
+    S.sys.push({ms: S.pulses[127].ms + 60, lvl: 'ok', text: 'Syslog 发送正常结束（共发送 128 条）'});
+    S.pulses.push({seq: 129, ms: S.pulses[127].ms + 20, st: 'ok', bytes: BYTES, fnv: fnvOf(129), text: MSG, err: ''});
+    S.sys.sort((a,b) => a.ms - b.ms);
+  } else {
+    pushPulse('run');         // 第 129 条：正在发送（灰点）
+    S.sending = true;
+    // 保持 sending 状态但不再自动追加（静态演示）
+  }
+  if (name === 'list') { S.listOpen = true; S.expand = 126; }
+  if (name === 'dark' || name === 'dark-list'){ document.body.classList.add('rack'); }
+  if (name === 'dark-list'){ S.listOpen = true; S.expand = 126; }
+  renderAll();
+};
+renderAll();
+</script>
+</body>
+</html>

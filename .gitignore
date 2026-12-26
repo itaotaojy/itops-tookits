@@ -1,0 +1,77 @@
+# 构建产物与发布包
+/build/
+/dist/
+*.exe
+!examples/ping-batch/bin/ping-batch.exe
+examples/ping-batch/bin/ping-batch-linux-*
+*.syso.tmp
+
+# Go 测试缓存与覆盖率
+*.test
+*.out
+coverage.*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# 运行时数据 / 本地数据
+/exports/
+/logs/
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+
+# 本地配置 / 凭据 / 证书（绝不入库）
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+id_rsa*
+id_ed25519*
+*.kdbx
+settings.local.json
+
+# 插件安装目录（仅保留说明文件）
+/plugins/*
+!/plugins/README.txt
+
+# 设计稿截图 / 原型渲染快照（体积大，且可能包含现场数据）
+/design/**/*.png
+/design/**/*.jpg
+/design/**/*.jpeg
+/design/**/*.webp
+
+# 本地记忆 / AI 助手工作目录（个人笔记，不入库）
+.workbuddy/
+.claude/
+.cursor/
+.aider*
+
+# 临时文件
+*.tmp
+*.bak
+*.swp
+*~
+
+# 日志（保留示例数据）
+*.log
+!python/samples/syslog/*.log
+!**/testdata/**/*.log
+
+# IDE / 系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini

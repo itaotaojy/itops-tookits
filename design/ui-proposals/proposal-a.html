@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>方案 A · 素白留白 | IT Ops Toolkit</title>
+<style>
+  :root {
+    --bg: #f8f8f6;
+    --surface: #ffffff;
+    --ink: #16181d;
+    --ink-2: #484e5a;
+    --muted: #8b919d;
+    --line: #e6e7e2;
+    --line-strong: #d2d4ce;
+    --accent: #2a4bd7;
+    --accent-soft: rgba(42, 75, 215, .07);
+    --preview-bg: #141821;
+    --preview-ink: #dbe2ef;
+    --preview-dim: #7d879c;
+    --ok: #2f9e6d;
+    --radius: 7px;
+    --mono: "Cascadia Code", "SFMono-Regular", Consolas, "JetBrains Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    font-size: 13.5px;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select, textarea { font-family: inherit; font-size: inherit; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: #d8dad4; border-radius: 8px; }
+
+  .app { display: flex; height: 100vh; overflow: hidden; }
+
+  /* ---- 侧栏：无边框、纯文字层次 ---- */
+  .side {
+    width: 228px; flex-shrink: 0; background: var(--bg);
+    border-right: 1px solid var(--line); padding: 30px 20px 22px;
+    display: flex; flex-direction: column;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; padding: 0 8px 44px; }
+  .brand-mark {
+    width: 26px; height: 26px; border-radius: 6px; background: var(--ink);
+    color: #fff; display: grid; place-items: center; flex-shrink: 0;
+  }
+  .brand-mark svg { width: 15px; height: 15px; }
+  .brand-name { font-size: 14px; font-weight: 650; letter-spacing: -.01em; }
+  .brand-sub { font-size: 10.5px; color: var(--muted); margin-top: 2px; letter-spacing: .02em; }
+  .nav-label {
+    font-size: 10px; font-weight: 600; color: var(--muted);
+    letter-spacing: .14em; text-transform: uppercase; padding: 0 10px; margin: 24px 0 10px;
+  }
+  .nav-label:first-of-type { margin-top: 0; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+    border-radius: var(--radius); color: var(--ink-2); font-size: 13px;
+    cursor: pointer; position: relative; margin-bottom: 2px;
+  }
+  .nav-item:hover { background: rgba(22, 24, 29, .035); color: var(--ink); }
+  .nav-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .nav-item.active::before {
+    content: ""; position: absolute; left: 0; top: 7px; bottom: 7px;
+    width: 2px; border-radius: 2px; background: var(--accent);
+  }
+  .nav-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .38; }
+  .nav-item.active .nav-dot { opacity: 1; }
+  .side-foot { margin-top: auto; padding-top: 18px; border-top: 1px solid var(--line); }
+  .side-foot .nav-item { margin-bottom: 0; }
+
+  /* ---- 主区 ---- */
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .topbar {
+    height: 76px; flex-shrink: 0; display: flex; align-items: center;
+    padding: 0 52px; border-bottom: 1px solid var(--line); background: rgba(248, 248, 246, .9);
+  }
+  .crumb { font-size: 11px; color: var(--muted); letter-spacing: .08em; }
+  .crumb b { color: var(--ink-2); font-weight: 500; }
+  .top-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .state-dot { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); margin-right: 10px; }
+  .state-dot i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); display: inline-block; }
+  .state-dot.running i { background: var(--ok); box-shadow: 0 0 0 3px rgba(47, 158, 109, .16); }
+
+  .btn {
+    border: 1px solid var(--line-strong); background: transparent; color: var(--ink-2);
+    padding: 8px 16px; border-radius: var(--radius); cursor: pointer;
+    font-size: 12.5px; font-weight: 500; transition: .15s;
+  }
+  .btn:hover { border-color: var(--ink); color: var(--ink); }
+  .btn.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .btn.primary:hover { background: #2b303b; border-color: #2b303b; }
+  .btn.primary.running { background: #8b3a3a; border-color: #8b3a3a; }
+  .btn.text { border-color: transparent; color: var(--muted); padding-left: 8px; padding-right: 8px; }
+  .btn.text:hover { color: var(--ink); }
+
+  .scroll { flex: 1; overflow: auto; padding: 46px 52px 80px; }
+  .page { max-width: 880px; margin: 0 auto; }
+  .eyebrow { font-size: 10.5px; letter-spacing: .18em; color: var(--muted); text-transform: uppercase; }
+  h1 { font-size: 29px; font-weight: 650; letter-spacing: -.03em; margin: 10px 0 6px; }
+  .lead { color: var(--muted); font-size: 13px; margin: 0 0 42px; }
+  .name-line {
+    display: flex; align-items: baseline; gap: 14px; padding-bottom: 18px;
+    border-bottom: 1px solid var(--line); margin-bottom: 40px;
+  }
+  .name-line span { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .name-line input {
+    flex: 1; border: 0; background: transparent; outline: none;
+    font-size: 16px; font-weight: 600; color: var(--ink); padding: 2px 0;
+  }
+  .name-line input::placeholder { color: var(--line-strong); }
+
+  /* ---- 章节：编号 + 细线字段行，零卡片 ---- */
+  .section { margin-bottom: 46px; }
+  .section-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+  .section-no { font-family: var(--mono); font-size: 11px; color: var(--accent); }
+  .section-title { font-size: 15px; font-weight: 650; letter-spacing: -.01em; margin: 0; }
+  .section-hint { font-size: 11.5px; color: var(--muted); margin-left: auto; }
+  .rows { border-top: 1px solid var(--line); }
+  .row {
+    display: grid; grid-template-columns: 178px 1fr; gap: 24px;
+    padding: 15px 0; border-bottom: 1px solid var(--line); align-items: start;
+  }
+  .row-label { font-size: 12.5px; color: var(--ink-2); padding-top: 9px; }
+  .row-label small { display: block; color: var(--muted); font-size: 11px; margin-top: 3px; }
+  .row-body { min-width: 0; }
+  .grid-3 { display: grid; grid-template-columns: 1.5fr .8fr 1fr; gap: 12px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+
+  input[type="text"], input[type="number"], select, textarea {
+    width: 100%; border: 1px solid var(--line); background: var(--surface);
+    border-radius: var(--radius); padding: 9px 12px; color: var(--ink);
+    outline: none; transition: .15s; height: 38px;
+  }
+  textarea { height: auto; min-height: 112px; line-height: 1.75; font-family: var(--mono); font-size: 12px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .field-cap { display: block; font-size: 10.5px; color: var(--muted); margin-bottom: 5px; }
+
+  /* 格式：下划线标签 */
+  .tabs { display: flex; gap: 26px; border-bottom: 1px solid var(--line); }
+  .tab {
+    border: 0; background: none; padding: 0 0 11px; cursor: pointer;
+    font-size: 12.5px; color: var(--muted); position: relative;
+  }
+  .tab.active { color: var(--ink); font-weight: 600; }
+  .tab.active::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px;
+    height: 2px; background: var(--accent);
+  }
+
+  /* 节奏 */
+  .pace { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .pace input { width: 110px; }
+  .pace-unit { font-size: 12px; color: var(--muted); margin-left: -6px; }
+  .pace-note { font-size: 11.5px; color: var(--muted); margin: 10px 0 0; }
+  .pace-note b { color: var(--ink-2); font-weight: 600; }
+
+  /* 实时报文预览 */
+  .preview {
+    background: var(--preview-bg); border-radius: 10px; padding: 24px 26px;
+    color: var(--preview-ink); margin: 28px 0 22px;
+  }
+  .preview-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .preview-title { font-size: 10.5px; letter-spacing: .15em; text-transform: uppercase; color: var(--preview-dim); }
+  .preview-meta { font-family: var(--mono); font-size: 11px; color: var(--preview-dim); }
+  .preview-msg {
+    font-family: var(--mono); font-size: 12px; line-height: 1.85;
+    word-break: break-all; white-space: pre-wrap; margin: 0;
+  }
+  .preview-msg .pri { color: #f0b46c; }
+  .preview-msg .head { color: #8bc0ff; }
+  .preview-msg .msg { color: #89dcb5; }
+
+  /* 更多选项 */
+  .more { border-top: 1px solid var(--line); padding: 16px 0; }
+  .more-toggle {
+    border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink-2);
+    font-size: 12.5px; display: inline-flex; align-items: center; gap: 8px;
+  }
+  .more-toggle:hover { color: var(--accent); }
+  .more-toggle svg { width: 13px; height: 13px; transition: transform .2s; }
+  .more.open .more-toggle svg { transform: rotate(90deg); }
+  .more-body { display: none; padding-top: 18px; }
+  .more.open .more-body { display: block; }
+  .switch-line { display: flex; align-items: center; gap: 12px; padding: 9px 0; font-size: 12.5px; }
+  .switch-line input { accent-color: var(--accent); }
+  .switch-line small { color: var(--muted); }
+  .more-note { font-size: 11.5px; color: var(--muted); margin: 8px 0 0; }
+
+  .footer {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-top: 22px; border-top: 1px solid var(--line);
+  }
+  .footer-left { display: flex; gap: 4px; }
+  .footer-right { display: flex; gap: 10px; }
+  .toast {
+    position: fixed; bottom: 28px; left: 50%; transform: translate(-50%, 16px);
+    background: var(--ink); color: #fff; padding: 10px 20px; border-radius: 8px;
+    font-size: 12.5px; opacity: 0; pointer-events: none; transition: .2s;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l4-6 4 4 4-4 4 6-2 7H6l-2-7z"/></svg></span>
+      <div><div class="brand-name">IT Ops Toolkit</div><div class="brand-sub">运维工具箱 · v1.0.0</div></div>
+    </div>
+    <div class="nav-label">数据解析</div>
+    <div class="nav-item"><span class="nav-dot"></span>MIB 解析</div>
+    <div class="nav-item"><span class="nav-dot"></span>Syslog 解析</div>
+    <div class="nav-item"><span class="nav-dot"></span>Syslog 模板</div>
+    <div class="nav-item"><span class="nav-dot"></span>IPMI 解析</div>
+    <div class="nav-label">模拟服务</div>
+    <div class="nav-item"><span class="nav-dot"></span>SNMP Mock</div>
+    <div class="nav-item active"><span class="nav-dot"></span>Syslog 发送</div>
+    <div class="nav-item"><span class="nav-dot"></span>Syslog 接收</div>
+    <div class="nav-item"><span class="nav-dot"></span>IPMI Mock</div>
+    <div class="nav-label">插件工具</div>
+    <div class="nav-item"><span class="nav-dot"></span>批量 Ping</div>
+    <div class="side-foot"><div class="nav-item"><span class="nav-dot"></span>设置</div></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb">模拟服务 <span style="margin:0 7px">/</span> <b>Syslog 发送</b></div>
+      <div class="top-actions">
+        <span class="state-dot" id="stateDot"><i></i><span id="stateText">未运行</span></span>
+        <button class="btn" id="btnProbe">自检</button>
+        <button class="btn primary" id="btnRun">开始发送</button>
+      </div>
+    </header>
+
+    <div class="scroll">
+      <div class="page">
+        <div class="eyebrow">Syslog Sender · Profile</div>
+        <h1>发送配置</h1>
+        <p class="lead">定义目标、报文与节奏。下方预览随输入实时更新，仅在本地生成，不产生网络流量。</p>
+
+        <div class="name-line">
+          <span>配置名称</span>
+          <input id="cfgName" type="text" value="出口防火墙 · DNS 日志" placeholder="为这套配置命名" />
+        </div>
+
+        <section class="section">
+          <div class="section-head"><span class="section-no">01</span><h2 class="section-title">发送目标</h2><span class="section-hint">接收服务器与传输方式</span></div>
+          <div class="rows">
+            <div class="row">
+              <div class="row-label">目标地址<small>IP 或域名</small></div>
+              <div class="row-body grid-3">
+                <div><span class="field-cap">HOST</span><input id="host" type="text" value="203.0.113.9" /></div>
+                <div><span class="field-cap">PORT</span><input id="port" type="text" value="1514" /></div>
+                <div><span class="field-cap">PROTOCOL</span><select id="proto"><option>udp</option><option>tcp</option><option>tls</option></select></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-head"><span class="section-no">02</span><h2 class="section-title">报文</h2><span class="section-hint" id="priHint">PRI 134 · local0 / info</span></div>
+          <div class="rows">
+            <div class="row">
+              <div class="row-label">报文格式</div>
+              <div class="row-body">
+                <div class="tabs" id="formatTabs">
+                  <button class="tab active" data-fmt="rfc5424">RFC 5424</button>
+                  <button class="tab" data-fmt="rfc3164">RFC 3164</button>
+                  <button class="tab" data-fmt="raw">Raw 纯正文</button>
+                </div>
+              </div>
+            </div>
+            <div class="row" id="headerFields">
+              <div class="row-label">来源信息<small>时间戳与 PRI 由程序自动生成</small></div>
+              <div class="row-body grid-4">
+                <div><span class="field-cap">FACILITY</span><select id="facility"></select></div>
+                <div><span class="field-cap">SEVERITY</span><select id="severity"></select></div>
+                <div><span class="field-cap">HOSTNAME</span><input id="hostname" type="text" value="出口防火墙" /></div>
+                <div><span class="field-cap" id="appLabel">APP-NAME</span><input id="appname" type="text" value="出口防火墙" /></div>
+                <div id="procField"><span class="field-cap">PROCID</span><input id="procid" type="text" value="9828" /></div>
+                <div id="sdField"><span class="field-cap">STRUCTURED DATA</span><input id="sd" type="text" value="-" /></div>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-label">消息内容<small>每行一条，支持 {变量}</small></div>
+              <div class="row-body">
+                <textarea id="body" spellcheck="false">devid="3" dname="出口防火墙" type="dns" time="1725966895" action="permit" dns_domain="{domain}" addr_src="10.0.0.x" port_dst="53" | 6 | 1</textarea>
+                <p class="pace-note">可用变量：<code>{domain}</code> <code>{ip}</code> <code>{ifname}</code> <code>{seq}</code> <code>{ts}</code></p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div class="preview">
+          <div class="preview-head">
+            <span class="preview-title">实时报文 · 第一条</span>
+            <span class="preview-meta" id="previewMeta">0 字节</span>
+          </div>
+          <pre class="preview-msg" id="previewMsg"></pre>
+        </div>
+
+        <section class="section">
+          <div class="section-head"><span class="section-no">03</span><h2 class="section-title">发送节奏</h2><span class="section-hint">速率与停止条件</span></div>
+          <div class="rows">
+            <div class="row">
+              <div class="row-label">速率上限</div>
+              <div class="row-body pace">
+                <input id="rate" type="text" value="20" />
+                <span class="pace-unit">条 / 秒</span>
+                <span style="color:var(--line-strong);margin:0 4px">·</span>
+                <select id="stopMode" style="width:150px"><option value="continuous">持续发送，直到停止</option><option value="count">发送指定条数</option><option value="duration">发送指定时长</option></select>
+                <input id="stopValue" type="text" value="100" style="display:none" />
+                <span class="pace-unit" id="stopUnit" style="display:none">条</span>
+              </div>
+            </div>
+          </div>
+          <p class="pace-note" id="paceNote"></p>
+        </section>
+
+        <div class="more" id="moreBlock">
+          <button class="more-toggle" id="moreToggle" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5l7 7-7 7"/></svg>
+            更多选项 · 粘包结构 / 异常注入 / 导入现场报文
+          </button>
+          <div class="more-body">
+            <label class="switch-line"><input type="checkbox" id="optBom" /> 消息体前加 UTF-8 BOM <small>用于对齐抓包字节</small></label>
+            <label class="switch-line"><input type="checkbox" id="optChaos" /> 注入异常报文 <small>非标准行 / 非法 PRI / 截断，验证接收端容错</small></label>
+            <label class="switch-line"><input type="checkbox" id="optImport" /> 从真实报文自动填充 <small>仅本地解析，不会发送</small></label>
+            <p class="more-note">异常比例与时间戳回放属于测试场景，正常模拟设备时请保持关闭。</p>
+          </div>
+        </div>
+
+        <div class="footer">
+          <div class="footer-left">
+            <button class="btn text" id="btnDelete">删除配置档</button>
+            <button class="btn text" id="btnSave">保存配置档</button>
+          </div>
+          <div class="footer-right">
+            <button class="btn" id="btnPreview">预览 20 条</button>
+            <button class="btn primary" id="btnRunBottom">开始发送</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const FACILITIES = ["kern", "user", "mail", "daemon", "auth", "syslog", "lpr", "news", "uucp", "cron", "authpriv", "ftp", "ntp", "audit", "alert", "clock", "local0", "local1", "local2", "local3", "local4", "local5", "local6", "local7"];
+const SEVERITIES = ["emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"];
+const SAMPLE_VARIABLES = { domain: "self.events.data.microsoft.com", ip: "203.0.113.9", ifname: "GigabitEthernet0/1" };
+const byId = id => document.getElementById(id);
+
+function initSelects() {
+  FACILITIES.forEach((name, index) => {
+    const option = new Option(index + " · " + name, String(index));
+    if (index === 16) option.selected = true;
+    byId("facility").appendChild(option);
+  });
+  SEVERITIES.forEach((name, index) => {
+    const option = new Option(index + " · " + name, String(index));
+    if (index === 6) option.selected = true;
+    byId("severity").appendChild(option);
+  });
+}
+
+function pad(value, width = 2) { return String(value).padStart(width, "0"); }
+
+function timestamp5424(date) {
+  const offsetMinutes = -date.getTimezoneOffset();
+  const sign = offsetMinutes >= 0 ? "+" : "-";
+  const hours = pad(Math.floor(Math.abs(offsetMinutes) / 60));
+  const minutes = pad(Math.abs(offsetMinutes) % 60);
+  return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) +
+    "T" + pad(date.getHours()) + ":" + pad(date.getMinutes()) + ":" + pad(date.getSeconds()) +
+    "." + pad(date.getMilliseconds(), 3) + "000" + sign + hours + ":" + minutes;
+}
+
+function timestamp3164(date) {
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return months[date.getMonth()] + " " + pad(date.getDate()) + " " +
+    pad(date.getHours()) + ":" + pad(date.getMinutes()) + ":" + pad(date.getSeconds());
+}
+
+function substituteVariables(text, extra) {
+  const values = Object.assign({}, SAMPLE_VARIABLES, extra);
+  return text.replace(/\{(\w+)\}/g, (match, key) => Object.prototype.hasOwnProperty.call(values, key) ? values[key] : match);
+}
+
+function firstMessageLine() {
+  for (const line of byId("body").value.split("\n")) {
+    const trimmed = line.trim();
+    if (trimmed) return trimmed.split("|")[0].trim();
+  }
+  return "";
+}
+
+function readConfig() {
+  const facility = Number(byId("facility").value);
+  const severity = Number(byId("severity").value);
+  return {
+    format: document.body.dataset.format || "rfc5424",
+    host: byId("host").value.trim(),
+    port: byId("port").value.trim(),
+    protocol: byId("proto").value,
+    facility, severity, pri: facility * 8 + severity,
+    hostname: byId("hostname").value.trim() || "-",
+    app: byId("appname").value.trim() || "-",
+    procid: byId("procid").value.trim() || "-",
+    sd: byId("sd").value.trim() || "-",
+    body: firstMessageLine(),
+    bom: byId("optBom").checked ? "\uFEFF" : ""
+  };
+}
+
+function buildMessage(config, sequence, date) {
+  const extra = { seq: String(sequence), ts: timestamp5424(date), ts3164: timestamp3164(date) };
+  const body = substituteVariables(config.body, extra);
+  const priToken = "<" + config.pri + ">";
+  if (config.format === "raw") return config.bom + body;
+  if (config.format === "rfc3164") {
+    return priToken + timestamp3164(date) + " " + config.hostname + " " + config.app + ": " + config.bom + body;
+  }
+  return priToken + "1 " + timestamp5424(date) + " " + config.hostname + " " + config.app + " " +
+    config.procid + " - " + config.sd + " " + config.bom + body;
+}
+
+function escapeHtml(text) {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function highlightMessage(message, config) {
+  const safe = escapeHtml(message);
+  if (config.format === "raw") return '<span class="msg">' + safe + "</span>";
+  const priEnd = message.indexOf(">") + 1;
+  const now = new Date();
+  const body = substituteVariables(config.body, { seq: "1", ts: timestamp5424(now), ts3164: timestamp3164(now) });
+  const bodyStart = message.lastIndexOf(body);
+  if (bodyStart < priEnd) return safe;
+  return '<span class="pri">' + escapeHtml(message.slice(0, priEnd)) +
+    '</span><span class="head">' + escapeHtml(message.slice(priEnd, bodyStart)) +
+    '</span><span class="msg">' + escapeHtml(message.slice(bodyStart)) + "</span>";
+}
+
+function syncFormatVisibility() {
+  const format = document.body.dataset.format || "rfc5424";
+  byId("headerFields").style.display = format === "raw" ? "none" : "";
+  byId("procField").style.display = format === "rfc5424" ? "" : "none";
+  byId("sdField").style.display = format === "rfc5424" ? "" : "none";
+  byId("appLabel").textContent = format === "rfc3164" ? "TAG" : "APP-NAME";
+}
+
+function syncStopControls() {
+  const mode = byId("stopMode").value;
+  const needsValue = mode !== "continuous";
+  byId("stopValue").style.display = needsValue ? "" : "none";
+  byId("stopUnit").style.display = needsValue ? "" : "none";
+  byId("stopUnit").textContent = mode === "count" ? "条" : "秒";
+  const rate = Number(byId("rate").value) || 0;
+  const value = Number(byId("stopValue").value) || 0;
+  let note = "将以 " + rate + " 条/秒持续发送，直到手动停止。";
+  if (mode === "count") note = "共 " + value + " 条，约 " + (rate ? (value / rate).toFixed(1) : "—") + " 秒发完。";
+  if (mode === "duration") note = "持续 " + value + " 秒，约发送 " + Math.round(rate * value) + " 条。";
+  byId("paceNote").textContent = note;
+}
+
+function renderPreview() {
+  const config = readConfig();
+  const message = buildMessage(config, 1, new Date());
+  const bytes = new TextEncoder().encode(message).length;
+  byId("previewMsg").innerHTML = highlightMessage(message, config);
+  byId("previewMeta").textContent = bytes + " 字节 · " + config.host + ":" + config.port + "/" + config.protocol;
+  byId("priHint").textContent = "PRI " + config.pri + " · " + FACILITIES[config.facility] + " / " + SEVERITIES[config.severity];
+}
+
+let toastTimer;
+function showToast(message) {
+  const node = byId("toast");
+  node.textContent = message;
+  node.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => node.classList.remove("show"), 1900);
+}
+
+function setRunning(running) {
+  const buttons = [byId("btnRun"), byId("btnRunBottom")];
+  buttons.forEach(button => {
+    button.textContent = running ? "停止发送" : "开始发送";
+    button.classList.toggle("running", running);
+  });
+  byId("stateDot").classList.toggle("running", running);
+  byId("stateText").textContent = running ? "发送中 · 20 条/秒" : "未运行";
+  showToast(running ? "已开始发送，可在顶部随时停止" : "发送已停止");
+}
+
+initSelects();
+document.body.dataset.format = "rfc5424";
+syncFormatVisibility();
+syncStopControls();
+renderPreview();
+
+byId("formatTabs").addEventListener("click", event => {
+  const tab = event.target.closest(".tab");
+  if (!tab) return;
+  document.querySelectorAll(".tab").forEach(item => item.classList.remove("active"));
+  tab.classList.add("active");
+  document.body.dataset.format = tab.dataset.fmt;
+  syncFormatVisibility();
+  renderPreview();
+});
+
+document.querySelectorAll("input, select, textarea").forEach(control => {
+  control.addEventListener("input", () => { syncStopControls(); renderPreview(); });
+  control.addEventListener("change", () => { syncStopControls(); renderPreview(); });
+});
+
+byId("moreToggle").addEventListener("click", () => byId("moreBlock").classList.toggle("open"));
+[byId("btnRun"), byId("btnRunBottom")].forEach(button => {
+  button.addEventListener("click", () => setRunning(!button.classList.contains("running")));
+});
+byId("btnProbe").addEventListener("click", () => showToast("本地 UDP 自检通过：自发自收 1 条，报文一致"));
+byId("btnSave").addEventListener("click", () => showToast("配置档「" + (byId("cfgName").value.trim() || "未命名") + "」已保存"));
+byId("btnDelete").addEventListener("click", () => showToast("请先选择要删除的配置档"));
+byId("btnPreview").addEventListener("click", () => showToast("已生成 20 条本地示例报文（仅预览，不发送）"));
+</script>
+</body>
+</html>

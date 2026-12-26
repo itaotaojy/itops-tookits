@@ -1,0 +1,44 @@
+{
+  "checkedAt": "2026-12-25T03:20:54.673Z",
+  "failures": [],
+  "errors": [],
+  "consoleErrors": [],
+  "base": {
+    "n": 27,
+    "uniq": 27,
+    "fmtTop": 140.40625,
+    "rockerTop": 186.875,
+    "plTop": 275.875,
+    "fmtVis": true,
+    "hasPriBox": false,
+    "hasHex": false,
+    "hexWordInWs": false,
+    "tuneKeys": [
+      "hostname",
+      "tag",
+      "facility",
+      "severity",
+      "templates"
+    ],
+    "plH": 126,
+    "fbOrder": [
+      "开始发送",
+      "停止",
+      "保存配置档",
+      "删除配置档",
+      "自检"
+    ],
+    "fbVis": true,
+    "colBottom": 914,
+    "waBottom": 926,
+    "mode": "raw"
+  },
+  "p1": {
+    "fmtBadge": "RFC 3164",
+    "meta": "纯文本 · syslog / info (PRI 46)",
+    "mode": "raw",
+    "beforeSame": true,
+    "selVal": "",
+    "rawUnchanged": true
+  }
+}

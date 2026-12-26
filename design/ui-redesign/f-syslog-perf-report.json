@@ -1,0 +1,22 @@
+{
+  "checkedAt": "2026-12-25T03:39:53.501Z",
+  "kvPerf": {
+    "bytes": 497834,
+    "parseMs": 29,
+    "refreshAvgMs": 6.52,
+    "kvRows": 24,
+    "kvHtmlLen": 3240,
+    "fullIntact": true,
+    "fieldCount": 20000
+  },
+  "jsPerf": {
+    "bytes": 337831,
+    "parseMs": 16.8,
+    "refreshAvgMs": 5.05,
+    "kvRows": 5,
+    "kind": "json"
+  },
+  "failures": [],
+  "errors": [],
+  "consoleErrors": []
+}

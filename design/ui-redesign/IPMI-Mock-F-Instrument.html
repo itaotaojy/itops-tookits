@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IPMI / RACADM 服务 Mock · 7 条探针结果模拟（F 精密仪器）</title>
+<style>
+:root{
+  --bg:#E8E7E1;--plate:#F8F7F3;--plate-2:#F0EFE9;--card:#FFFFFF;--field:#FFFFFF;
+  --line:#D6D4CB;--line-2:#C2C0B7;--dashed:#E3E1D8;
+  --ink:#1B1D20;--ink-2:#4D5158;--ink-3:#7C8088;
+  --accent:#FF4D00;--accent-hover:#E64400;--accent-soft:#FFF0E8;
+  --ok:#18794E;--ok-bright:#2FD27D;--ok-soft:#E6F5EC;
+  --warn:#B36800;--warn-soft:#FFF5E0;--err:#D13B2B;--err-soft:#FCECE9;
+  --cfg-bg:#FBF5F0;--cfg-line:#E9CDBD;
+  --bezel:#191B1F;--bezel-line:#2E323B;--bezel-ink:#F2F1EC;--bezel-dim:#8C919B;
+  --bar:#1D1F24;--bar-line:#121418;--bar-ink:#D7DAE1;--bar-dim:#969CA7;
+  --mono:Consolas,"SF Mono","JetBrains Mono","Cascadia Mono",Menlo,monospace;
+  --sans:"Inter","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+html[data-theme="dark"]{
+  --bg:#131518;--plate:#1B1E23;--plate-2:#21242B;--card:#22262D;--field:#1D2027;
+  --line:#2D313A;--line-2:#3B404B;--dashed:#303540;
+  --ink:#ECEBE6;--ink-2:#B2B7C0;--ink-3:#7E8592;
+  --accent:#FF4D00;--accent-hover:#FF6A33;--accent-soft:#34251E;
+  --ok:#46C68B;--ok-bright:#2FD27D;--ok-soft:#193128;
+  --warn:#E5A43B;--warn-soft:#352B19;--err:#F07161;--err-soft:#382220;
+  --bezel:#0F1114;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font:12.5px/1.45 var(--sans);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font-family:inherit}
+button{cursor:pointer}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+.sp{flex:1;min-width:0}
+.app{display:flex;flex-direction:column;height:100vh;width:100vw}
+
+/* 顶栏 */
+.appbar{height:44px;flex:none;background:var(--bar);border-bottom:1px solid var(--bar-line);color:var(--bar-ink);display:flex;align-items:center;padding:0 10px 0 12px;gap:6px;user-select:none}
+.brand{display:flex;align-items:center;gap:8px;margin-right:10px}
+.brand-ico{width:24px;height:24px;border-radius:5px;background:#FF4D00;color:#fff;display:flex;align-items:center;justify-content:center;font:800 11px var(--mono)}
+.brand b{font-size:12.5px;color:#F3F2EE;font-weight:650}
+.ver{font:10px var(--mono);color:var(--bar-dim);padding:1px 5px;border:1px solid #2E323A;border-radius:3px}
+.nav-btn{height:28px;padding:0 10px;border:1px solid transparent;background:transparent;color:#B4B9C3;border-radius:5px;font-size:12px;display:inline-flex;align-items:center;gap:4px}
+.nav-btn:hover{background:#292D35;color:#fff}
+.nav-btn.on{color:#FF7A47;background:#2C2521;border-color:#4B3327}
+.win-tab{height:30px;padding:0 11px;margin-left:8px;border-radius:5px 5px 0 0;background:#2B2F37;color:#F2F1EC;border:1px solid #3C424D;border-bottom:none;font-size:12px;display:flex;align-items:center;gap:8px}
+.win-tab .dot{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.ic-btn{width:28px;height:28px;border-radius:5px;background:transparent;color:var(--bar-dim);border:none}
+.ic-btn:hover{background:#292D35;color:#fff}
+.win-ctl button{width:32px;height:28px;border:none;background:transparent;color:#8E949F}
+.win-ctl button:hover{background:#2B2F37;color:#fff}
+.pop-wrap{position:relative}
+.pop{position:absolute;top:34px;left:0;min-width:240px;background:var(--card);border:1px solid var(--line-2);border-radius:6px;box-shadow:0 10px 28px rgba(0,0,0,.18);padding:5px;z-index:60;display:none;color:var(--ink)}
+.pop.open{display:block}
+.pop-it{padding:7px 9px;border-radius:4px;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer}
+.pop-it:hover{background:var(--plate-2)}
+.pop-it small{font:10.5px var(--mono);color:var(--ink-3)}
+
+.subbar{height:46px;flex:none;background:var(--plate);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 14px}
+.crumb{display:flex;align-items:baseline;gap:9px;margin-right:4px}
+.crumb b{font-size:14px;font-weight:700}
+.crumb span{font:10px var(--mono);color:var(--ink-3);letter-spacing:.05em}
+.seg{display:inline-flex;background:var(--plate-2);border:1px solid var(--line);border-radius:6px;padding:2px;gap:2px}
+.seg button{border:none;background:transparent;padding:3px 11px;height:24px;font-size:12px;color:var(--ink-2);border-radius:4px;font-weight:500}
+.seg button.active{background:var(--card);color:var(--ink);font-weight:650;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.ctl{height:30px;border:1px solid var(--line-2);border-radius:5px;background:var(--field);color:var(--ink);padding:0 8px;font-size:12px;outline:none;width:100%}
+.ctl:focus{border-color:var(--ink-2);box-shadow:0 0 0 2px rgba(255,77,0,.12)}
+.prof-chip{height:27px;padding:0 10px;border:1px solid var(--line);background:var(--plate-2);border-radius:5px;display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink-2);max-width:230px}
+.prof-chip span.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prof-chip .dot{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.prof-chip.dirty{border-color:#F3C4AC;background:var(--accent-soft);color:var(--accent)}
+.prof-chip.dirty .dot{background:var(--accent)}
+.btn{height:30px;border:1px solid var(--line-2);background:var(--card);color:var(--ink);border-radius:5px;padding:0 10px;font-size:12px;font-weight:550;display:inline-flex;align-items:center;justify-content:center;gap:5px;flex-shrink:0;white-space:nowrap}
+.btn:hover{background:var(--plate-2);border-color:var(--ink-3)}
+.btn.sm{height:27px;padding:0 8px;font-size:11.5px}
+.btn.ghost{background:transparent;border-color:var(--line)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
+.btn.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.btn.danger-text{color:var(--err)}
+.btn.dirty{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* 工作台 */
+.workarea{flex:1;min-height:0;padding:12px 14px;overflow:hidden}
+.bench{display:grid;grid-template-columns:268px minmax(0,1fr);gap:12px;height:100%;min-height:0}
+.plate{background:var(--plate);border:1px solid var(--line);border-radius:6px;box-shadow:0 1px 2px rgba(20,22,26,.04);display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+.plate-hd{height:37px;flex:none;padding:0 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.sec-idx{font:700 10.5px var(--mono);color:var(--accent)}
+.plate-title{font-size:12.5px;font-weight:650}
+.plate-sub{font:10px var(--mono);color:var(--ink-3);letter-spacing:.05em}
+.plate-bd{flex:1;min-height:0;padding:12px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.f-lab{font-size:11.5px;color:var(--ink-2);font-weight:600;display:flex;align-items:center;justify-content:space-between}
+.name-input{height:36px;font-size:13.5px;font-weight:600}
+.mini-help{font:10.5px/1.55 var(--mono);color:var(--ink-3)}
+
+.plist-hd{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--ink-2);font-weight:600}
+.plist-search{height:28px;border:1px solid var(--line-2);border-radius:4px;background:var(--card);display:flex;align-items:center;gap:5px;padding:0 7px}
+.plist-search input{border:none;background:transparent;outline:none;width:100%;font-size:11.5px;color:var(--ink)}
+.plist{flex:1;min-height:100px;overflow-y:auto;border:1px solid var(--line);border-radius:5px;background:var(--card);scrollbar-width:thin}
+.pitem{padding:9px 10px;border-bottom:1px solid var(--dashed);cursor:pointer;display:flex;align-items:center;gap:8px;border-left:3px solid transparent}
+.pitem:last-child{border-bottom:none}
+.pitem:hover{background:var(--plate-2)}
+.pitem.sel{background:var(--accent-soft);border-left-color:var(--accent)}
+.pitem-main{flex:1;min-width:0}
+.pitem-n{font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pitem-m{font:10px var(--mono);color:var(--ink-3);margin-top:2px}
+.run-tag{font:700 10px var(--mono);padding:2px 6px;border-radius:3px;background:var(--ok-soft);color:var(--ok);white-space:nowrap}
+.run-tag i{display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;margin-right:4px}
+.idle-tag{font:10px var(--mono);color:var(--ink-3)}
+.bezel{background:var(--bezel);border:1px solid #101114;border-radius:5px;padding:11px 12px;color:var(--bezel-ink);flex:none}
+.bz-top{display:flex;align-items:center;justify-content:space-between;font:10px var(--mono);letter-spacing:.08em;color:var(--bezel-dim);margin-bottom:9px}
+.bz-badge{font:700 10px var(--mono);padding:2px 7px;border-radius:3px;background:#262B33;color:#A8AFBB;border:1px solid #343A45}
+.bz-badge.on{background:rgba(47,210,125,.14);color:var(--ok-bright);border-color:rgba(47,210,125,.32)}
+.bz-rows{font:11px/1.85 var(--mono);color:#B8BDC7}
+.bz-rows div{display:flex;justify-content:space-between;gap:8px}
+.bz-rows b{color:#F2F1EC;font-weight:600;max-width:138px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bz-ft{margin-top:8px;padding-top:7px;border-top:1px solid var(--bezel-line);font-size:10.5px;color:#9CA3AF;line-height:1.5}
+
+/* 右侧主区 */
+.view-seg{display:inline-flex;border:1px solid var(--line-2);border-radius:5px;overflow:hidden;background:var(--card)}
+.view-seg button{border:none;background:transparent;height:26px;padding:0 10px;font-size:11.5px;color:var(--ink-2)}
+.view-seg button.on{background:var(--ink);color:var(--card);font-weight:600}
+.find-box{height:27px;border:1px solid var(--line-2);background:var(--card);border-radius:5px;display:inline-flex;align-items:center;gap:5px;padding:0 8px;width:200px}
+.find-box input{border:none;background:transparent;outline:none;width:100%;font:11.5px var(--mono);color:var(--ink)}
+
+.ep-grid{margin:10px 12px 0;display:grid;grid-template-columns:1fr 1fr;gap:9px;flex:none}
+.ep-card{border:1px solid var(--line);background:var(--card);border-radius:5px;padding:8px 11px;min-width:0}
+.ep-top{display:flex;align-items:center;gap:7px}
+.ep-name{font-weight:650;font-size:12px}
+.ep-port{font:700 10px var(--mono);padding:1px 6px;border-radius:3px;background:var(--plate-2);border:1px solid var(--line);color:var(--ink-2)}
+.ep-port.tcp{background:var(--accent-soft);border-color:#F2C6B2;color:var(--accent)}
+.ep-cmd{margin-top:6px;display:flex;align-items:center;gap:8px;font:10.5px var(--mono);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ep-cmd span{flex:1;overflow:hidden;text-overflow:ellipsis}
+.ep-note{margin:8px 12px 0;font-size:10.5px;color:var(--ink-3);line-height:1.5;flex:none}
+.ep-note b{color:var(--warn);font-weight:600}
+
+.ctx-bar{margin:8px 12px 0;padding:6px 10px;border:1px solid var(--line);background:var(--plate-2);border-radius:5px;display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--ink-2);min-height:32px;flex:none}
+.ctx-bar.warn{background:var(--warn-soft);border-color:#EED7A8;color:#8A5A00}
+html[data-theme="dark"] .ctx-bar.warn{color:var(--warn)}
+.ctx-bar.ok{background:var(--ok-soft);border-color:#BFE4CF;color:var(--ok)}
+.ctx-bar .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.led{width:7px;height:7px;border-radius:50%;background:#B5B3AA;flex:none}
+.led.ok{background:var(--ok-bright);box-shadow:0 0 0 2px rgba(47,210,125,.14)}
+.link-btn{border:none;background:transparent;color:var(--ink-2);font-size:11px;padding:2px 6px;border-radius:4px;white-space:nowrap}
+.link-btn:hover{background:var(--card);color:var(--ink)}
+
+/* 7 命令矩阵表 */
+.cmd-pane{flex:1;min-height:0;display:flex;flex-direction:column}
+.cmd-filter{margin:9px 12px 0;display:flex;align-items:center;gap:10px;flex:none}
+.table-wrap{flex:1;min-height:120px;overflow:auto;margin:9px 12px 0;border:1px solid var(--line);border-radius:5px;background:var(--card);scrollbar-width:thin}
+table.ct{width:100%;border-collapse:collapse;table-layout:fixed}
+table.ct th{position:sticky;top:0;z-index:1;background:var(--plate-2);color:var(--ink-3);font:500 11px var(--sans);text-align:left;padding:8px 11px;border-bottom:1px solid var(--line)}
+table.ct td{padding:11px;border-bottom:1px solid var(--dashed);vertical-align:middle}
+table.ct tr:last-child td{border-bottom:none}
+.cnst{font:700 11px var(--mono);color:var(--accent);letter-spacing:.02em}
+.ctmpl{font:11px/1.4 var(--mono);color:var(--ink);margin-top:4px;word-break:break-all}
+.sum-line{font:11.5px var(--mono);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sum-sub{font-size:10.5px;color:var(--ink-3);margin-top:3px}
+.mode-sel{height:27px;border:1px solid var(--line-2);border-radius:4px;background:var(--card);font-size:11.5px;padding:0 5px;color:var(--ink);outline:none}
+.pill{display:inline-flex;align-items:center;gap:4px;font:600 10.5px var(--mono);padding:2px 7px;border-radius:3px;white-space:nowrap}
+.pill.ipmi{background:var(--ok-soft);color:var(--ok)}
+.pill.rac{background:var(--accent-soft);color:var(--accent)}
+
+/* SDR / 原文视图 */
+.sensor-wrap{flex:1;min-height:120px;overflow:auto;margin:9px 12px 0;border:1px solid var(--line);border-radius:5px;background:var(--card)}
+table.st{width:100%;border-collapse:collapse;table-layout:fixed}
+table.st th{position:sticky;top:0;background:var(--plate-2);color:var(--ink-3);font-weight:500;font-size:11px;text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}
+table.st td{padding:12px;border-bottom:1px solid var(--dashed)}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.crit{background:var(--err-soft);color:var(--err)}
+.meta-strip{margin:9px 12px 0;padding:7px 12px;border:1px solid var(--line);background:var(--plate-2);border-radius:5px;display:flex;align-items:center;gap:16px;font-size:11px;color:var(--ink-2);flex-wrap:wrap;flex:none}
+.meta-strip .v{font-family:var(--mono);font-weight:600;color:var(--ink)}
+.truth-bar{margin:8px 12px 0;padding:6px 10px;border-radius:4px;background:var(--plate-2);border:1px dashed var(--line-2);font-size:10.5px;color:var(--ink-3);flex:none}
+.raw-ta{flex:1;width:100%;min-height:120px;resize:none;border:1px solid var(--line-2);border-radius:5px;background:var(--field);color:var(--ink);font:12px/1.8 var(--mono);padding:10px 12px;outline:none}
+.col-rule{border:1px solid var(--line);background:var(--plate-2);border-radius:5px;padding:7px 10px;font:11px var(--mono);flex:none}
+
+.footer{height:54px;flex:none;margin-top:9px;border-top:1px solid var(--line);padding:0 12px;display:flex;align-items:center;gap:8px;background:var(--plate)}
+.ft-note{flex:1;min-width:0;font-size:11px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ft-note.warn{color:var(--warn)}
+.log-btn-badge{font:600 10px var(--mono);background:var(--plate-2);border:1px solid var(--line);padding:0 5px;border-radius:8px;color:var(--ink-2)}
+.run-dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+
+/* 配置档管理页 */
+.list-view{height:100%;background:var(--plate);border:1px solid var(--line);border-radius:6px;display:flex;flex-direction:column;overflow:hidden}
+.list-bar{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.list-scroll{flex:1;min-height:0;overflow:auto;padding:4px 14px 14px}
+table.plst{width:100%;border-collapse:collapse}
+table.plst th{text-align:left;font:500 11px var(--sans);color:var(--ink-3);padding:10px;border-bottom:1px solid var(--line)}
+table.plst td{padding:13px 10px;border-bottom:1px solid var(--dashed);vertical-align:middle}
+.meta-tag{display:inline-block;font:10.5px var(--mono);color:var(--ink-2);background:var(--plate-2);border:1px solid var(--line);border-radius:3px;padding:1px 6px;margin-right:5px}
+
+/* 弹层 */
+.overlay{position:fixed;inset:0;background:rgba(20,22,26,.38);backdrop-filter:blur(1.5px);z-index:80;display:flex;align-items:center;justify-content:center;padding:24px}
+.modal{width:1100px;max-width:97vw;height:710px;max-height:94vh;background:var(--plate);border:1px solid var(--line-2);border-radius:8px;box-shadow:0 24px 64px rgba(0,0,0,.26);display:flex;flex-direction:column;overflow:hidden}
+.modal.sm-m{width:880px;height:650px}
+.md-hd{padding:11px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex:none}
+.md-hd b{font-size:14px}
+.md-sub{font:11px var(--mono);color:var(--ink-3)}
+.md-toolbar{padding:8px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:none;background:var(--plate-2)}
+.md-body{flex:1;min-height:0;overflow-y:auto;padding:8px 16px;background:var(--card);scrollbar-width:thin;font:11.5px/1.6 var(--mono)}
+.md-ft{height:46px;flex:none;border-top:1px solid var(--line);padding:0 16px;display:flex;align-items:center;gap:8px;font-size:11px;color:var(--ink-3)}
+.lg-item{border-bottom:1px solid var(--dashed);padding:6px 0}
+.lg-line{display:flex;align-items:baseline;gap:9px}
+.lg-time{color:var(--ink-3);font-size:10.5px;flex:none}
+.lv{font:700 10px var(--mono);padding:0 5px;border-radius:3px;background:var(--plate-2);color:var(--ink-2)}
+.lv.warn{background:var(--warn-soft);color:var(--warn)}
+.lv.error{background:var(--err-soft);color:var(--err)}
+.lv.ok{background:var(--ok-soft);color:var(--ok)}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;cursor:pointer}
+.chk input{accent-color:var(--accent)}
+
+/* 命令预览编辑双栏 */
+.cmd-modal-grid{flex:1;min-height:0;display:grid;grid-template-columns:236px minmax(0,1fr)}
+.cmd-side{border-right:1px solid var(--line);background:var(--plate-2);overflow-y:auto;padding:8px}
+.cside-hd{font:10px var(--mono);color:var(--ink-3);padding:4px 6px 8px;letter-spacing:.06em}
+.cs-it{padding:9px 10px;border-radius:5px;margin-bottom:4px;cursor:pointer;border:1px solid transparent}
+.cs-it:hover{background:var(--card)}
+.cs-it.on{background:var(--card);border-color:var(--line-2);box-shadow:0 1px 2px rgba(0,0,0,.06);border-left:3px solid var(--accent)}
+.cs-n{font:700 11px var(--mono);color:var(--ink);display:flex;align-items:center;gap:6px;justify-content:space-between}
+.cs-t{font:10px var(--mono);color:var(--ink-3);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmd-main{min-width:0;min-height:0;display:flex;flex-direction:column;padding:12px 14px;gap:9px}
+.cred-row{display:grid;grid-template-columns:1fr 1fr 1.2fr auto;gap:8px;align-items:end;flex:none}
+.cred-lab{font-size:10.5px;color:var(--ink-3);display:block;margin-bottom:3px}
+.full-cmd{background:var(--bezel);color:#EDEFF3;border-radius:5px;padding:8px 11px;font:11.5px var(--mono);display:flex;align-items:center;gap:8px;flex:none}
+.full-cmd code{flex:1;white-space:pre-wrap;word-break:break-all;color:#F3F4F6}
+.term-box{flex:1;min-height:0;background:var(--bezel);border:1px solid #101114;border-radius:5px;display:flex;flex-direction:column;overflow:hidden}
+.term-hd{height:30px;flex:none;background:#22252B;border-bottom:1px solid #30343D;display:flex;align-items:center;padding:0 11px;gap:10px;font:10.5px var(--mono);color:#A9B0BC}
+.term-pre{flex:1;min-height:0;overflow:auto;margin:0;padding:11px 13px;font:12px/1.65 var(--mono);color:#E8EAEF;white-space:pre;tab-size:4}
+.edit-ta{flex:1;min-height:0;width:100%;resize:none;border:1px solid var(--line-2);border-radius:5px;background:var(--field);color:var(--ink);font:12px/1.68 var(--mono);padding:11px 13px;outline:none}
+.p-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px;padding:14px 4px}
+.f-cell{display:flex;flex-direction:column;gap:5px;min-width:0}
+.f-cell .lab{font-size:12px;font-weight:600;color:var(--ink)}
+.sec-sub{padding:14px 4px 6px;font-size:12.5px;font-weight:700;border-top:1px solid var(--line);margin-top:8px}
+.j-box{background:var(--bezel);color:#DDE2EA;border-radius:5px;padding:11px 13px;font:11.5px/1.6 var(--mono);white-space:pre-wrap;overflow:auto;margin:8px 4px}
+
+.toasts{position:fixed;right:18px;bottom:18px;z-index:120;display:flex;flex-direction:column;gap:8px}
+.toast{background:#1D1F24;color:#F2F1EC;border:1px solid #343943;border-left:3px solid var(--accent);border-radius:5px;padding:9px 13px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.22);max-width:440px}
+.toast.ok{border-left-color:var(--ok-bright)}
+.toast.err{border-left-color:#FF6B5B}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="appbar">
+    <div class="brand"><div class="brand-ico">IO</div><b>IT Ops Toolkit</b><span class="ver">v0.6</span></div>
+    <button class="nav-btn" onclick="toast('首页（原型略）')">首页</button>
+    <div class="pop-wrap">
+      <button class="nav-btn on" onclick="togglePop('matrixPop',event)">工具矩阵 ▾</button>
+      <div class="pop" id="matrixPop"><div class="pop-it"><span>IPMI Mock</span><small>当前工具</small></div><div class="pop-it" onclick="toast('其它工具略')"><span>Syslog 发送</span><small>发送 / 回放</small></div></div>
+    </div>
+    <div class="pop-wrap">
+      <button class="nav-btn" onclick="togglePop('recentPop',event);renderRecentPop()">最近配置 ▾</button>
+      <div class="pop" id="recentPop"></div>
+    </div>
+    <div class="win-tab"><span class="dot"></span><span>IPMI Mock</span><span style="color:#8E949F">×</span></div>
+    <div class="sp"></div>
+    <button class="ic-btn" onclick="toggleTheme()" title="浅色 / 暗色">◐</button>
+    <button class="nav-btn">设置</button>
+    <div class="win-ctl" style="display:flex"><button>—</button><button>□</button><button>×</button></div>
+  </header>
+
+  <div class="subbar">
+    <div class="crumb"><b>IPMI Mock</b><span>BMC SERVICE · IPMITOOL (UDP 623) + DELL RACADM (TCP 443)</span></div>
+    <div class="seg">
+      <button id="segConsole" class="active" onclick="switchView('console')">模拟台</button>
+      <button id="segList" onclick="switchView('list')">配置档 <span class="mono" id="profCnt">3</span></button>
+    </div>
+    <select class="ctl" id="quickLoad" style="width:180px" onchange="if(this.value)selectProfile(Number(this.value));this.value=''">
+      <option value="">快速切换配置…</option>
+    </select>
+    <div class="sp"></div>
+    <div class="prof-chip" id="profChip"><span class="dot"></span><span class="nm mono" id="profChipTxt">default</span></div>
+    <button class="btn" onclick="openParamsModal('run')">参数设置</button>
+  </div>
+
+  <main class="workarea">
+    <div class="bench" id="consoleView">
+      <!-- 左栏：名称 + 多套配置 + 双端口状态（保持上一轮的简洁原则） -->
+      <section class="plate">
+        <div class="plate-hd">
+          <span class="sec-idx">01</span><span class="plate-title">配置档</span><span class="plate-sub">PROFILES</span>
+          <div class="sp"></div>
+          <button class="btn sm" style="height:25px;padding:0 7px" onclick="newProfile()">＋ 新建</button>
+        </div>
+        <div class="plate-bd">
+          <div>
+            <div class="f-lab" style="margin-bottom:6px"><span>配置档名称</span><span class="mono" style="font:10px var(--mono);color:var(--ink-3)">当前编辑</span></div>
+            <input class="ctl mono name-input" id="nameInput" value="default">
+            <div class="mini-help" style="margin-top:6px">7 条探针结果随配置档保存；其它运行参数收在「参数设置」</div>
+          </div>
+          <div class="plist-hd"><span>全部配置档（支持多套）</span><span class="mono" style="font:10.5px var(--mono);color:var(--ink-3)" id="leftPCnt">3 套</span></div>
+          <div class="plist-search"><span style="color:var(--ink-3)">⌕</span><input placeholder="搜索名称 / 主机" id="leftPQ" oninput="renderLeftList()"></div>
+          <div class="plist" id="leftPList"></div>
+
+          <div class="bezel">
+            <div class="bz-top"><span>BMC ENDPOINTS</span><span class="bz-badge" id="svcBadge">OFFLINE</span></div>
+            <div class="bz-rows">
+              <div><span>IPMI / ipmitool</span><b>UDP 623</b></div>
+              <div><span>Dell racadm</span><b style="color:#FF9C73">TCP 443</b></div>
+              <div><span>当前在线配置</span><b id="bzOnline">— 无 —</b></div>
+              <div><span>占用进程</span><b id="bzPid">空闲</b></div>
+              <div><span>认证策略</span><b id="bzAuth">宽松放行</b></div>
+            </div>
+            <div class="bz-ft">同一时刻只允许 1 套配置上线；两个默认端口绑定互斥。</div>
+          </div>
+          <button class="btn ghost sm" style="width:100%;flex:none" onclick="switchView('list')">管理配置档 ›</button>
+        </div>
+      </section>
+
+      <!-- 右栏：7 条探针返回模拟 / 传感器 / 清单原文 -->
+      <section class="plate">
+        <div class="plate-hd">
+          <span class="sec-idx">02</span><span class="plate-title">采集结果模拟</span><span class="plate-sub">COMMAND RESPONSE MOCK</span>
+          <div class="sp"></div>
+          <div class="view-seg">
+            <button id="vwCmd" class="on" onclick="setMainTab('cmd')">探针命令 (7)</button>
+            <button id="vwSdr" onclick="setMainTab('sdr')">传感器</button>
+            <button id="vwRaw" onclick="setMainTab('raw')">清单原文</button>
+          </div>
+        </div>
+
+        <!-- 双协议端点卡（仅在探针命令视图显示） -->
+        <div id="cmdTopWrap">
+          <div class="ep-grid">
+            <div class="ep-card">
+              <div class="ep-top"><span class="ep-name">IPMI over LAN · 5 条探针</span><span class="ep-port">UDP 623</span><div class="sp"></div><button class="link-btn" onclick="copyText('ipmitool -I lanplus -U admin -P pass -H 192.168.1.100 power status','ipmitool 调用模板已复制')">复制</button></div>
+              <div class="ep-cmd mono"><span>ipmitool -I lanplus -U %s -P %s -H %s &lt;power/fru/sdr/sel/chassis&gt;</span></div>
+            </div>
+            <div class="ep-card">
+              <div class="ep-top"><span class="ep-name">Dell iDRAC RACADM · 2 条探针</span><span class="ep-port tcp">TCP 443</span><div class="sp"></div><button class="link-btn" onclick="copyText('racadm -u admin -p pass -r 192.168.1.100 --nocertwarn hwinventory','racadm 调用模板已复制')">复制</button></div>
+              <div class="ep-cmd mono"><span>racadm -u %s -p %s -r %s --nocertwarn &lt;hwinventory/getsel&gt;</span></div>
+            </div>
+          </div>
+          <div class="ep-note">Java 命令未指定非默认端口，因此监控端固定访问 <b>UDP 623</b> 与 <b>TCP 443</b>（HTTPS/WS-Man，--nocertwarn 放行自签证书）。<b>443 属特权端口</b>：Linux 无 root 时需授权 CAP_NET_BIND_SERVICE；且 443 同样不能同机重复绑定。</div>
+        </div>
+
+        <!-- 探针命令列表视图 -->
+        <div class="cmd-pane" id="paneCmd">
+          <div class="cmd-filter">
+            <div class="seg">
+              <button class="active" data-cf="all" onclick="setCmdFilter('all')">全部 (7)</button>
+              <button data-cf="ipmi" onclick="setCmdFilter('ipmi')">ipmitool (5)</button>
+              <button data-cf="rac" onclick="setCmdFilter('rac')">Dell racadm (2)</button>
+            </div>
+            <div class="find-box" style="width:210px;margin-left:auto"><span style="color:var(--ink-3)">⌕</span><input placeholder="搜索常量名 / 返回内容" oninput="S.cmdQuery=this.value;renderCmdTable()"></div>
+          </div>
+          <div class="table-wrap">
+            <table class="ct">
+              <colgroup><col style="width:41%"><col style="width:86px"><col style="width:118px"><col><col style="width:138px"></colgroup>
+              <thead><tr><th>常量与命令模板</th><th>协议端口</th><th>返回策略</th><th>当前返回摘要</th><th>查看 / 修改</th></tr></thead>
+              <tbody id="cmdRows"></tbody>
+            </table>
+          </div>
+          <div class="meta-strip" id="cmdMetaStrip"></div>
+          <div class="truth-bar">一致性规则：电源状态同时驱动 power status 与 chassis status；传感器表驱动 sdr elist；SEL 事件同时驱动 ipmitool sel 与 racadm getsel。单条命令可切「自定义原文」做异常格式回放。</div>
+        </div>
+
+        <!-- 传感器看板 -->
+        <div id="paneSdr" class="cmd-pane" hidden>
+          <div class="ctx-bar"><span class="led ok"></span><span class="t">这组传感器既驱动实时状态变化，也用于自动生成 SDR_LIST（sdr elist）的返回数据。</span><button class="link-btn" onclick="setMainTab('cmd');openCmdModal('SDR_LIST','edit')">查看 sdr elist 返回 ›</button></div>
+          <div class="table-wrap"><table class="st"><colgroup><col style="width:92px"><col style="width:25%"><col style="width:150px"><col style="width:130px"><col><col></colgroup><thead><tr><th>状态</th><th>名称 / 类型</th><th>当前读数</th><th>量程</th><th>warn / crit</th><th>策略</th></tr></thead><tbody id="sensorRows"></tbody></table></div>
+          <div class="truth-bar">点右上角「清单原文」直接编辑 10 列管道文本；改完即同步到传感器表与 sdr elist。</div>
+        </div>
+
+        <!-- 原文编辑 -->
+        <div id="paneRaw" class="cmd-pane" hidden style="padding-top:9px">
+          <div style="display:flex;align-items:center;gap:7px;padding:0 12px;margin-bottom:8px;flex:none">
+            <div class="find-box" style="width:240px"><input id="rawFind" placeholder="查找并定位（Enter 下一个）" onkeydown="if(event.key==='Enter'){event.preventDefault();findInRaw()}"></div>
+            <button class="btn sm" onclick="findInRaw()">查找下一处</button><div class="sp"></div>
+            <button class="btn sm" onclick="resetDefaultSensors()">恢复默认清单</button>
+          </div>
+          <div class="col-rule" style="margin:0 12px 8px"><b style="color:var(--accent)">10 列</b>　名称 | 类型 | 单位 | 初值 | 策略 | step | range | warn | crit | hysteresis</div>
+          <textarea class="raw-ta" id="sensorsTa" style="margin:0 12px;width:calc(100% - 24px);flex:1" spellcheck="false"></textarea>
+        </div>
+
+        <div class="footer">
+          <div class="ft-note" id="ftNote">保存多套配置，但 UDP 623 / TCP 443 同时只能被一套占用</div>
+          <button class="btn primary" id="btnStart" style="height:36px;padding:0 15px" onclick="startSim()">启动模拟</button>
+          <button class="btn" style="height:36px" onclick="openLogModal('all')"><span class="run-dot" id="logLiveDot" style="display:none"></span>运行日志<span class="log-btn-badge" id="logCnt">0</span></button>
+          <button class="btn danger-text" id="btnStop" style="height:36px" onclick="stopSim()">停止</button>
+          <button class="btn" id="btnSave" style="height:36px" onclick="saveProfile()">保存配置档</button>
+          <button class="btn danger-text" style="height:36px" onclick="deleteProfile()">删除配置档</button>
+          <button class="btn" style="height:36px" onclick="runProbe()">自检（跑 1 tick 写导出文件）</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="list-view" id="listView" hidden>
+      <div class="list-bar">
+        <b style="font-size:13px">全部配置档</b><span class="mono" style="font:11px var(--mono);color:var(--ink-3)" id="listCount"></span>
+        <div class="find-box" style="width:230px"><input placeholder="按名称或主机过滤" id="profSearch" oninput="renderProfiles()"></div>
+        <div class="sp"></div><button class="btn primary" onclick="newProfile()">＋ 新建配置</button>
+      </div>
+      <div class="list-scroll"><table class="plst"><thead><tr><th>配置档名称</th><th>告警主机名</th><th>规模 / 节奏</th><th>运行状态</th><th style="width:290px">操作</th></tr></thead><tbody id="profRows"></tbody></table></div>
+    </div>
+  </main>
+</div>
+
+<!-- 7 命令结果预览与原文编辑弹层 -->
+<div class="overlay" id="cmdOverlay" hidden>
+  <div class="modal">
+    <div class="md-hd">
+      <span class="sec-idx">MOCK</span><b>探针命令返回设置</b><span class="md-sub">7 COMMANDS · EXACT STDOUT / EXIT CODE</span>
+      <div class="sp"></div><button class="btn ghost sm" onclick="closeCmdModal()">关闭 <span class="mono">ESC</span></button>
+    </div>
+    <div class="cmd-modal-grid">
+      <div class="cmd-side"><div class="cside-hd">PROBE COMMANDS · 点击切换</div><div id="cmdSideList"></div></div>
+      <div class="cmd-main">
+        <div class="full-cmd"><code id="pvSubCmd"></code><span id="pvProtoTag" style="color:#9CA3AF;font-size:10.5px;flex:none"></span><button class="btn sm" style="background:#262B33;border-color:#3A404B;color:#fff;flex:none" onclick="closeCmdModal();openParamsModal('auth')">服务认证设置 ›</button></div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:none">
+          <span style="font-size:12px;font-weight:600;color:var(--ink-2)">返回策略</span>
+          <select class="mode-sel" id="mModeSel" onchange="setCmdMode(S.activeCmd,this.value)">
+            <option value="normal">正常返回（exit 0）</option>
+            <option value="empty">空结果（exit 0，stdout 为空）</option>
+            <option value="error">命令报错（exit 1 / stderr）</option>
+          </select>
+          <div class="seg">
+            <button id="cmTabPrev" class="active" onclick="setCmdModalTab('prev')">结果预览</button>
+            <button id="cmTabEdit" onclick="setCmdModalTab('edit')">编辑返回原文</button>
+          </div>
+          <button class="link-btn" id="customBadgeBtn" hidden style="color:var(--accent)" onclick="resetCmdCustom()">恢复联动生成 ↺</button>
+          <div class="sp"></div>
+          <label class="chk" id="tacChkWrap" hidden><input type="checkbox" id="pvTac" onchange="renderCmdModalMain(true)">模拟监控端执行 <span class="mono">| tac</span> 后的顺序</label>
+          <label class="chk" id="powerLinkWrap" hidden>电源联动：<button class="btn sm" id="pwBtn" onclick="togglePowerState()">Chassis Power: on</button></label>
+        </div>
+        <div class="term-box" id="cmPrevBox"><div class="term-hd"><span class="led ok" id="termLed"></span><span id="termExitTxt">exit code: 0</span><span style="color:#6F7683">·</span><span id="termStreamTxt">stdout</span><div class="sp"></div><span id="termBytes"></span></div><pre class="term-pre" id="termPre"></pre></div>
+        <textarea class="edit-ta" id="cmdEditTa" hidden spellcheck="false" placeholder="在此粘贴或修改该命令返回的原始文本（stdout）"></textarea>
+        <div class="mini-help" id="cmHint" style="flex:none"></div>
+      </div>
+    </div>
+    <div class="md-ft">
+      <span>修改返回策略或自定义原文会计入当前配置档「未保存」状态；点「保存配置档」随配置持久化。</span>
+      <div class="sp"></div>
+      <button class="btn sm" onclick="stepCmd(-1)">← 上一条</button>
+      <button class="btn sm" onclick="stepCmd(1)">下一条 →</button>
+      <button class="btn" onclick="closeCmdModal()">完成</button>
+    </div>
+  </div>
+</div>
+
+<!-- 参数设置弹层（13 个原有非 name/sensors 字段） -->
+<div class="overlay" id="paramOverlay" hidden>
+  <div class="modal sm-m">
+    <div class="md-hd"><b>参数设置</b><span class="md-sub">对应配置档：<b class="mono" id="pmProfName"></b></span><div class="sp"></div><button class="btn ghost sm" onclick="closeParamsModal()">关闭 ESC</button></div>
+    <div class="md-toolbar"><div class="seg">
+      <button id="pmT1" class="active" onclick="setParamTab('run')">采集与节奏</button>
+      <button id="pmT4" onclick="setParamTab('auth')">服务认证</button>
+      <button id="pmT2" onclick="setParamTab('out')">文件导出与 Syslog 联动</button>
+      <button id="pmT3" onclick="setParamTab('json')">JSON / 启动参数预览</button>
+    </div><div class="sp"></div><span class="mini-help">原 15 个字段全部保留，另加服务认证与 7 条命令返回配置</span></div>
+    <div class="md-body" id="paramBody" style="font-family:var(--sans)"></div>
+    <div class="md-ft"><span>保存配置档后写入配置列表；运行中服务重启后应用新参数</span><div class="sp"></div><button class="btn" onclick="closeParamsModal()">完成</button></div>
+  </div>
+</div>
+
+<!-- 运行日志弹层 -->
+<div class="overlay" id="logOverlay" hidden>
+  <div class="modal" style="width:980px;height:650px">
+    <div class="md-hd"><span class="sec-idx">03</span><b>运行日志</b><span class="md-sub">SERVICE LOG · 外部探针采集记录</span><div class="sp"></div><button class="btn ghost sm" onclick="closeLogModal()">关闭 ESC</button></div>
+    <div class="md-toolbar"><div class="seg"><button class="active" onclick="setLogFilter('all',this)">全部</button><button onclick="setLogFilter('probe',this)">探针调用</button><button onclick="setLogFilter('sys',this)">服务事件</button></div><div class="sp"></div><button class="btn sm" onclick="copyText(S.logs.map(l=>l.time+' '+l.text).join('\n'),'日志已复制')">复制全部</button><button class="btn sm" onclick="S.logs=[];renderLogList();document.getElementById('logCnt').textContent='0'">清空</button></div>
+    <div class="md-body" id="logBody"></div>
+    <div class="md-ft"><span id="lgSummary"></span><div class="sp"></div><button class="btn danger-text sm" onclick="stopSim()">停止服务</button><button class="btn sm" onclick="closeLogModal()">关闭</button></div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+const DEFAULT_SENSORS = [
+  'CPU0 Temp | temperature | degrees C | 45 | sine | 1 | 38-62 | 60 | 65 | 2',
+  'Fan 1 | fan | RPM | 5200 | sine | 1 | 4800-6100 | - | - | 0',
+  'PSU1 Temp | temperature | degrees C | 40 | alert-toggle | 5 | 30-60 | 55 | 70 | 2'
+].join('\n');
+const FACILITIES = Array.from({length:24},(_,i)=>i+' · '+['kern','user','mail','daemon','auth','syslog','lpr','news','uucp','clock','authpriv','ftp','ntp','audit','alert','clock2','local0','local1','local2','local3','local4','local5','local6','local7'][i]);
+const SEVERITIES = Array.from({length:8},(_,i)=>i+' · '+['emerg','alert','crit','err','warning','notice','info','debug'][i]);
+const STRATEGIES = ['fixed','increment','random','sine','alert-toggle'];
+
+// 用户给出的 7 个 Java 常量（模板空白规整展示；参数顺序与常量中 %s 顺序严格一致：user, pass, host）
+const CMD_DEFS = [
+  {key:'POWER_STATUS', proto:'ipmi', port:'UDP 623', title:'电源状态', tmpl:'ipmitool -I lanplus -U %s -P %s -H %s power status', suffix:''},
+  {key:'FRU', proto:'ipmi', port:'UDP 623', title:'FRU 资产信息', tmpl:'ipmitool -I lanplus -U %s -P %s -H %s fru', suffix:''},
+  {key:'SDR_LIST', proto:'ipmi', port:'UDP 623', title:'SDR 传感器列表 (sdr elist)', tmpl:'ipmitool -I lanplus -U %s -P %s -H %s sdr elist', suffix:''},
+  {key:'DELL_HWINVENTORY', proto:'rac', port:'TCP 443', title:'Dell 硬件清单', tmpl:'racadm -u %s -p %s -r %s --nocertwarn hwinventory', suffix:''},
+  {key:'DELL_SEL_LOG', proto:'rac', port:'TCP 443', title:'Dell SEL 事件日志', tmpl:'racadm -u %s -p %s -r %s --nocertwarn getsel', suffix:''},
+  {key:'CHASSIS_STATUS', proto:'ipmi', port:'UDP 623', title:'机箱状态', tmpl:'ipmitool -I lanplus -U %s -P %s -H %s chassis status', suffix:''},
+  {key:'SEL_LOG', proto:'ipmi', port:'UDP 623', title:'SEL 最近 10 条（管道 tac）', tmpl:'ipmitool -I lanplus -U %s -P %s -H %s sel list last 10 | tac', suffix:' | tac'}
+];
+const CMD_MAP = Object.fromEntries(CMD_DEFS.map(c=>[c.key,c]));
+let _uid=10;const uid=()=>++_uid;
+const BASE_FORM = {name:'default', hostname:'bmc-mock-01', tick:'1.0', seed:'42', duration:'0', export_dir:'exports/ipmi-mock', export_csv:true, export_json:true, syslog_enabled:true, syslog_host:'127.0.0.1', syslog_port:'514', syslog_transport:'udp', facility:'23 · local7', severity:'3 · err', sensors:DEFAULT_SENSORS, auth_mode:'accept_any', auth_user:'admin', auth_pass:'Passw0rd!'};
+function defaultCmdState(){const o={};CMD_DEFS.forEach(c=>o[c.key]={mode:'normal',custom:null});return o;}
+
+const INITIAL_PROFILES = [
+  {id:uid(), data:{...BASE_FORM}, cmdMock:defaultCmdState()},
+  {id:uid(), data:{...BASE_FORM, name:'Dell R740-采集联调', hostname:'dell-r740-01', tick:'1.0', sensors:DEFAULT_SENSORS}, cmdMock:{...defaultCmdState(), DELL_HWINVENTORY:{mode:'normal',custom:null}, SEL_LOG:{mode:'empty',custom:null}}},
+  {id:uid(), data:{...BASE_FORM, name:'电源断电-告警演练', hostname:'edge-bmc-02', tick:'2.0', export_json:false, syslog_enabled:false}, cmdMock:{...defaultCmdState(), POWER_STATUS:{mode:'normal',custom:'Chassis Power is off\n'}, CHASSIS_STATUS:{mode:'normal',custom:'System Power         : off\nPower Overload       : false\nPower Interlock      : inactive\nMain Power Fault     : false\nPower Control Fault  : false\nPower Restore Policy : previous\nLast Power Event     : power-interlock\nChassis Intrusion    : inactive\nFront-Panel Lockout  : inactive\nDrive Fault          : false\nCooling/Fan Fault    : false\n'}}}
+];
+
+let S = {
+  profiles: clone(INITIAL_PROFILES), drafts:{}, editingId: INITIAL_PROFILES[0].id, runningId:null,
+  form:{...BASE_FORM}, cmdMock:defaultCmdState(), powerOn:true, dirty:false,
+  view:'console', mainTab:'cmd', cmdFilter:'all', cmdQuery:'',
+  live:{}, liveStates:{}, tickNo:0, pid:0, rng:Math.random, timer:null,
+  logs:[], logOpen:false, logFilter:'all',
+  activeCmd:'POWER_STATUS', cmdModalOpen:false, cmdModalTab:'prev',
+  paramOpen:false, paramTab:'run'
+};
+
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function snap(o){return JSON.stringify(o);}
+function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function toast(msg,kind=''){const box=document.getElementById('toasts');const el=document.createElement('div');el.className='toast '+kind;el.textContent=msg;box.appendChild(el);setTimeout(()=>el.remove(),3000);}
+function copyText(txt,okMsg){if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(txt).then(()=>toast(okMsg||'已复制','ok')).catch(()=>fbCopy(txt,okMsg));}else fbCopy(txt,okMsg);}
+function fbCopy(txt,okMsg){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast(okMsg||'已复制','ok');}catch(e){}ta.remove();}
+function toggleTheme(){const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';}
+function togglePop(id,ev){ev.stopPropagation();document.querySelectorAll('.pop').forEach(p=>{if(p.id!==id)p.classList.remove('open');});document.getElementById(id).classList.toggle('open');}
+document.addEventListener('click',()=>document.querySelectorAll('.pop').forEach(p=>p.classList.remove('open')));
+function renderRecentPop(){document.getElementById('recentPop').innerHTML=S.profiles.map(p=>`<div class="pop-it" onclick="selectProfile(${p.id});switchView('console')"><span>${esc(p.data.name)}</span><small>${p.id===S.runningId?'运行中':esc(p.data.hostname)}</small></div>`).join('');}
+
+/* ---------- 传感器与底层样例数据 ---------- */
+function parseSensorsText(text){
+  const list=[],errs=[];
+  String(text||'').split(/\r?\n/).forEach((raw,idx)=>{
+    const t=raw.trim();if(!t||t.startsWith('#'))return;
+    const p=t.split('|').map(s=>s.trim()),ln=idx+1;
+    if(p.length>10){errs.push(`第 ${ln} 行超过 10 列`);return;}
+    const name=p[0]||'';if(!name){errs.push(`第 ${ln} 行名称为空`);return;}
+    const num=(v,d)=>{if(v===undefined||v==='')return d;const n=Number(v);return Number.isFinite(n)?n:NaN;};
+    const init=num(p[3],0),strategy=p[4]||'fixed',step=num(p[5],1);
+    let range=[0,Math.max(100,init*2)];const rt=p[6];
+    if(rt&&rt!=='-'){const d=rt.indexOf('-');const rr=d>=0?[Number(rt.slice(0,d)),Number(rt.slice(d+1))]:[NaN];if(rr.length===2&&rr.every(Number.isFinite)&&rr[0]<rr[1])range=rr;}
+    const th={};[['warn',7],['crit',8]].forEach(([k,i])=>{const v=p[i];if(v&&v!=='-'&&v.toLowerCase()!=='na'){const n=Number(v);if(Number.isFinite(n))th[k]=n;}});
+    list.push({name,units:p[2]||'',type:p[1]||'',value:init,strategy,step,range,thresholds:th,alert_hysteresis:Math.max(0,num(p[9],0))});
+  });
+  return {sensors:list,errs};
+}
+function computePreview(){const {sensors}=parseSensorsText(S.form.sensors);S.live={};S.liveStates={};sensors.forEach(s=>{S.live[s.name]=s.value;S.liveStates[s.name]=nextState('ok',s.value,s.thresholds,s.alert_hysteresis);});}
+function nextState(st,val,th,hyst){
+  const w=th.warn,c=th.crit;
+  if(st==='crit'){if(c!=null&&val>c)return 'crit';if(c!=null&&val>=c-hyst)return 'crit';if(w!=null){if(val>w)return 'warn';if(val>=w-hyst)return 'crit';return 'ok';}return 'ok';}
+  if(st==='warn'){if(c!=null&&val>c)return 'crit';if(w!=null&&val>w)return 'warn';if(w!=null&&val<w-hyst)return 'ok';return 'warn';}
+  if(c!=null&&val>c)return 'crit';if(w!=null&&val>w)return 'warn';return 'ok';
+}
+function nextValue(s,tickNo,rng,normal){const [lo,hi]=s.range;if(s.strategy==='fixed')return s.value;if(s.strategy==='increment'){let v=s.value+s.step;return v>hi?lo:v;}if(s.strategy==='random')return rng()*(hi-lo)+lo;if(s.strategy==='sine')return lo+(hi-lo)*(0.5+0.5*Math.sin(2*Math.PI*tickNo/60));if(s.strategy==='alert-toggle'){const nv=Math.min(Math.max(normal,lo),hi),over='crit' in s.thresholds?s.thresholds.crit+1:('warn' in s.thresholds?s.thresholds.warn+2:hi);return (Math.floor(tickNo/s.step)%2===1)?over:nv;}return s.value;}
+function mulberry32(a){return function(){let t=a+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};}
+function fmtNum(v){return Number(Number(v).toFixed(3)).toString();}
+
+// 默认底层 FRU 与 SEL 数据（一套数据渲染两种命令格式）
+const DEFAULT_FRU = [
+  'FRU Device Description : Builtin FRU Device (ID 0)',
+  ' Chassis Type          : Rack Mount Chassis',
+  ' Chassis Part Number   : 0K4N9P',
+  ' Board Mfg             : Dell Inc.',
+  ' Board Product         : R740 Mainboard',
+  ' Board Serial          : CNWS202607001',
+  ' Product Manufacturer  : Dell Inc.',
+  ' Product Name          : PowerEdge R740',
+  ' Product Serial        : SN-DELL-8801',
+  '',
+  'FRU Device Description : PSU1 (ID 1)',
+  ' Board Mfg             : Dell Power',
+  ' Board Product         : 800W PSU',
+  ' Product Name          : 800W Redundant PSU',
+  ' Product Serial        : PSU-8801-A',
+  ''
+].join('\n');
+
+const BASE_EVENTS = [
+  {id:'2f', hex:'002Fh', date:'12/22/2026', time:'10:00:01', sensor:'Power Supply #0x51', event:'Power Supply AC lost', dir:'Asserted', sev:'Critical', desc:'Power supply AC input lost at location PSU1.'},
+  {id:'30', hex:'0030h', date:'12/22/2026', time:'10:01:11', sensor:'Power Supply #0x51', event:'Power Supply AC restored', dir:'Deasserted', sev:'Ok', desc:'Power supply AC input restored at location PSU1.'},
+  {id:'31', hex:'0031h', date:'12/22/2026', time:'10:05:00', sensor:'CPU0 Temp', event:'Temperature #0x01 Upper Critical going high', dir:'Asserted', sev:'Critical', desc:'Correctable temperature threshold exceeded on CPU0.'},
+  {id:'32', hex:'0032h', date:'12/22/2026', time:'10:06:30', sensor:'Fan 2', event:'Fan #0x02 Lower Critical going low', dir:'Asserted', sev:'Critical', desc:'Fan 2 RPM dropped below lower critical threshold.'},
+  {id:'33', hex:'0033h', date:'12/23/2026', time:'08:12:04', sensor:'SEL', event:'Event Logging Disabled', dir:'Deasserted', sev:'Ok', desc:'System event log clear was asserted.'}
+];
+
+function autoSDRElist(){
+  const {sensors}=parseSensorsText(S.form.sensors);
+  const lines=sensors.map((s,i)=>{
+    const id=((i+1).toString(16).toUpperCase().padStart(2,'0'))+'h';
+    const val=S.live[s.name]!==undefined?S.live[s.name]:s.value;
+    const st=S.liveStates[s.name]||'ok';
+    const unit=(s.units||'').replace('degrees C','degrees C');
+    return `${s.name.padEnd(18)} | ${id} | ok |  3.${i+1} | ${fmtNum(val)} ${unit} | ${st}`;
+  });
+  return lines.join('\n')+(lines.length?'\n':'');
+}
+function autoSEL_IPMI(){
+  // sel list last 10：按时间正序返回最近 10 条（管道符 | tac 由监控端 shell 执行反转）
+  return BASE_EVENTS.map(e=>`${e.hex.padStart(4,' ')} | ${e.date} | ${e.time} | ${e.sensor.padEnd(20)} | ${e.event} | ${e.dir}`).join('\n')+'\n';
+}
+function autoSEL_RAC(){
+  return BASE_EVENTS.map(e=>`Record:      ${parseInt(e.id,16)}\nDate/Time:   ${e.date} ${e.time}\nSource:      system\nSeverity:    ${e.sev}\nDescription: ${e.desc}\n-------------------------------------------------------------------------------`).join('\n')+'\n';
+}
+function autoInventory(){
+  return [
+    'Hardware Inventory',
+    '-------------------------------------------------------------------',
+    '[InstanceID: System.Embedded.1]',
+    'Device Type = System',
+    'InstanceID = System.Embedded.1',
+    'FQDD = System.Embedded.1',
+    'Manufacturer = Dell Inc.',
+    'Model = PowerEdge R740',
+    'ServiceTag = SN-DELL-8801',
+    'PrimaryStatus = OK',
+    'AssetTag = IDC-RACK-A-01',
+    '-------------------------------------------------------------------',
+    '[InstanceID: CPU.Socket.1]',
+    'Device Type = CPU',
+    'DeviceDescription = Intel Xeon Gold 6230R',
+    'FQDD = CPU.Socket.1',
+    'InstanceID = CPU.Socket.1',
+    'CurrentReading = 2.10 GHz',
+    'NumberOfEnabledCores = 26',
+    'PrimaryStatus = OK',
+    '-------------------------------------------------------------------',
+    '[InstanceID: Fan.Embedded.1A]',
+    'Device Type = Fan',
+    'BaseUnits = RPM',
+    'CurrentReading = 5280 RPM',
+    'DeviceDescription = Fan 1A',
+    'FQDD = Fan.Embedded.1A',
+    'InstanceID = Fan.Embedded.1A',
+    'PrimaryStatus = OK',
+    'RedundancyStatus = Fully Redundant',
+    ''
+  ].join('\n');
+}
+function autoOutput(key){
+  if(key==='POWER_STATUS')return S.powerOn?'Chassis Power is on\n':'Chassis Power is off\n';
+  if(key==='FRU')return DEFAULT_FRU;
+  if(key==='SDR_LIST')return autoSDRElist();
+  if(key==='DELL_HWINVENTORY')return autoInventory();
+  if(key==='DELL_SEL_LOG')return autoSEL_RAC();
+  if(key==='CHASSIS_STATUS')return ['System Power         : '+(S.powerOn?'on':'off'),'Power Overload       : false','Power Interlock      : inactive','Main Power Fault     : false','Power Control Fault  : false','Power Restore Policy : previous','Last Power Event     : '+(S.powerOn?'none':'power-button'),'Chassis Intrusion    : inactive','Front-Panel Lockout  : inactive','Drive Fault          : false','Cooling/Fan Fault    : false',''].join('\n');
+  if(key==='SEL_LOG')return autoSEL_IPMI();
+  return '';
+}
+function effectiveOutput(key){
+  const st=S.cmdMock[key]||{mode:'normal',custom:null};
+  if(st.mode==='error')return {code:1,stream:'stderr',text:key.startsWith('DELL')?'ERROR: Unable to connect to the Remote Access Controller (HTTP/HTTPS session failed).\n':'Error: Unable to establish IPMI session\nCould not find matching session\n'};
+  if(st.mode==='empty')return {code:0,stream:'stdout',text:''};
+  return {code:0,stream:'stdout',text:st.custom!==null?st.custom:autoOutput(key)};
+}
+function subCmdText(key){
+  const d=CMD_MAP[key];
+  const cmdWord=d.tmpl.split(d.proto==='rac'?'--nocertwarn ':' -H %s ')[1];
+  return (d.proto==='rac'?'racadm › ':'ipmitool › ') + cmdWord;
+}
+
+/* ---------- 配置与草稿同步（15 字段 + cmdMock） ---------- */
+function syncDirty(){
+  S.form.sensors=document.getElementById('sensorsTa').value;
+  S.form.name=document.getElementById('nameInput').value;
+  const p=S.profiles.find(x=>x.id===S.editingId);
+  S.dirty=p? (snap({f:S.form,m:S.cmdMock})!==snap({f:p.data,m:p.cmdMock})) : true;
+}
+function flushDraft(){S.form.name=document.getElementById('nameInput').value;S.form.sensors=document.getElementById('sensorsTa').value;S.drafts[S.editingId]={data:clone(S.form),cmdMock:clone(S.cmdMock)};}
+function selectProfile(id){
+  if(id===S.editingId)return;
+  flushDraft();
+  const p=S.profiles.find(x=>x.id===id);if(!p)return;
+  S.editingId=id;const d=S.drafts[id]||{data:p.data,cmdMock:p.cmdMock||defaultCmdState()};
+  S.form=clone(d.data);S.cmdMock=clone(d.cmdMock||defaultCmdState());
+  S.powerOn=!/Chassis Power is off/.test(S.cmdMock.POWER_STATUS.custom||'');
+  document.getElementById('sensorsTa').value=S.form.sensors;
+  document.getElementById('nameInput').value=S.form.name;
+  computePreview();render();toast(`已载入「${S.form.name}」`);
+}
+function saveProfile(){
+  syncDirty();
+  if(!S.form.name.trim()){toast('配置档名称不能为空','err');return;}
+  if(S.profiles.some(x=>x.id!==S.editingId&&x.data.name===S.form.name)){toast(`配置名称「${S.form.name}」已存在`,'err');return;}
+  const p=S.profiles.find(x=>x.id===S.editingId);
+  const old=p.data.name;p.data=clone(S.form);p.cmdMock=clone(S.cmdMock);S.drafts[S.editingId]=null;delete S.drafts[S.editingId];
+  syncDirty();render();toast(old!==S.form.name?`已重命名为「${S.form.name}」并保存`:`配置档「${S.form.name}」已保存（含 7 条命令返回配置）`,'ok');
+}
+function newProfile(){
+  flushDraft();const id=uid();const data={...BASE_FORM,name:'新配置-'+S.profiles.length};
+  S.profiles.push({id,data,cmdMock:defaultCmdState()});S.editingId=id;S.form=clone(data);S.cmdMock=defaultCmdState();
+  computePreview();document.getElementById('nameInput').value=data.name;document.getElementById('sensorsTa').value=data.sensors;
+  syncDirty();switchView('console');toast('已新建配置，可点「保存配置档」落库');
+}
+function deleteProfile(){
+  const i=S.profiles.findIndex(x=>x.id===S.editingId);if(i<0)return;
+  if(S.runningId===S.editingId){toast('该配置正在占用端口运行，请先停止再删除','err');return;}
+  const nm=S.profiles[i].data.name;S.profiles.splice(i,1);delete S.drafts[S.editingId];
+  if(!S.profiles.length){const id=uid();S.profiles.push({id,data:{...BASE_FORM},cmdMock:defaultCmdState()});}
+  S.editingId=S.profiles[0].id;const p=S.profiles[0];S.form=clone(S.drafts[S.editingId]?.data||p.data);S.cmdMock=clone(S.drafts[S.editingId]?.cmdMock||p.cmdMock||defaultCmdState());
+  computePreview();document.getElementById('nameInput').value=S.form.name;document.getElementById('sensorsTa').value=S.form.sensors;
+  syncDirty();render();toast(`已删除「${nm}」`);
+}
+function loadProfileForAction(id,act){
+  const p=S.profiles.find(x=>x.id===id);if(!p)return;
+  flushDraft();S.editingId=id;S.form=clone(p.data);S.cmdMock=clone(p.cmdMock||defaultCmdState());delete S.drafts[id];
+  document.getElementById('nameInput').value=S.form.name;document.getElementById('sensorsTa').value=S.form.sensors;
+  computePreview();switchView('console');
+  if(act==='start')startSim();else if(act==='probe')runProbe();else if(act==='stop')stopSim();
+}
+function deleteProfileNamed(id){
+  if(S.runningId===id){toast('运行中的配置需先停止再删除','err');return;}
+  const i=S.profiles.findIndex(x=>x.id===id);if(i<0)return;S.profiles.splice(i,1);
+  if(S.editingId===id){S.editingId=S.profiles[0].id;S.form=clone(S.profiles[0].data);S.cmdMock=clone(S.profiles[0].cmdMock||defaultCmdState());document.getElementById('nameInput').value=S.form.name;document.getElementById('sensorsTa').value=S.form.sensors;computePreview();}
+  render();toast('配置档已删除');
+}
+
+/* ---------- 运行 / 停止（单实例锁） ---------- */
+function canStartEditing(){
+  if(S.runningId===null)return {ok:true};
+  if(S.runningId===S.editingId)return {ok:false,reason:'该配置正在运行中'};
+  const rp=S.profiles.find(p=>p.id===S.runningId);
+  return {ok:false,reason:`UDP 623 / TCP 443 已被「${rp?rp.data.name:''}」占用，请先停止`};
+}
+function addLog(level,kind,text){S.logs.push({level,kind,text,time:new Date().toTimeString().slice(0,8)});if(S.logs.length>500)S.logs=S.logs.shift();document.getElementById('logCnt').textContent=S.logs.length;if(S.logOpen)renderLogList();}
+function startSim(){
+  const cs=canStartEditing();if(!cs.ok){toast(cs.reason,'err');return;}
+  syncDirty();
+  const p=S.profiles.find(x=>x.id===S.editingId);p.data=clone(S.form);p.cmdMock=clone(S.cmdMock);S.dirty=false;
+  S.runningId=S.editingId;S.pid=39000+Math.floor(Math.random()*900);S.tickNo=0;
+  const seed=parseInt(S.form.seed,10)||42;S.rng=mulberry32(seed);
+  doTick();
+  S.timer=setInterval(doTick,Math.max(350,Number(S.form.tick)*550));
+  addLog('info','sys',`Mock 服务上线：配置「${S.form.name}」监听 UDP 623（ipmitool）与 TCP 443（racadm/HTTPS），PID ${S.pid}`);
+  render();toast('已启动模拟（原型演示在线状态与 7 类探针返回）','ok');
+}
+function doTick(){
+  S.tickNo++;const {sensors}=parseSensorsText(S.form.sensors);
+  sensors.forEach(s=>{const nv=nextValue(s,S.tickNo,S.rng,s.value);S.live[s.name]=nv;S.liveStates[s.name]=nextState(S.liveStates[s.name]||'ok',nv,s.thresholds,s.alert_hysteresis);});
+  // 模拟监控端周期性发起 7 条探针中的若干条，记录真实会命中的返回策略
+  if(S.tickNo%2===0){const k=CMD_DEFS[(S.tickNo/2)%CMD_DEFS.length|0];const out=effectiveOutput(k.key);addLog('probe','probe',`监控端调用 ${k.key}（${k.proto==='ipmi'?'UDP 623':'TCP 443'}）→ exit ${out.code}，${out.stream} ${out.text.split('\n')[0]||'(空)'}`);}
+  renderServiceOnly();renderSensorTable();if(S.cmdModalOpen&&S.cmdModalTab==='prev'&&S.activeCmd==='SDR_LIST'&&!S.cmdMock.SDR_LIST.custom&&S.cmdMock.SDR_LIST.mode==='normal')renderCmdModalMain(true);
+}
+function stopSim(){
+  if(S.timer){clearInterval(S.timer);S.timer=null;}
+  if(S.runningId===null){toast('当前没有正在运行的实例');return;}
+  const rp=S.profiles.find(p=>p.id===S.runningId);
+  S.runningId=null;S.pid=0;addLog('warn','sys',`Mock 服务停止，配置「${rp?rp.data.name:''}」释放 UDP 623 与 TCP 443`);
+  render();toast('服务已停止，623 与 443 端口已释放');
+}
+function runProbe(){syncDirty();addLog('ok','sys','自检（原型保留原入口）：7 条命令当前策略正常 '+CMD_DEFS.filter(c=>S.cmdMock[c.key].mode==='normal').length+'/7，字段参数校验通过');toast('自检完成，详情已写入运行日志','ok');}
+
+/* ---------- 主视图渲染 ---------- */
+function switchView(v){S.view=v;try{history.replaceState(null,'',v==='list'?'#profiles':'#console');}catch(e){}render();}
+function setMainTab(t){S.mainTab=t;render();}
+function setCmdFilter(f){S.cmdFilter=f;document.querySelectorAll('[data-cf]').forEach(b=>b.classList.toggle('active',b.dataset.cf===f));renderCmdTable();}
+function setCmdMode(key,m){S.cmdMock[key].mode=m;syncDirty();renderCmdTable();renderServiceOnly();if(S.cmdModalOpen)renderCmdModalMain(true);}
+
+function render(){
+  const ni=document.getElementById('nameInput');if(document.activeElement!==ni)ni.value=S.form.name;
+  const ta=document.getElementById('sensorsTa');if(document.activeElement!==ta)ta.value=S.form.sensors;
+  syncDirty();
+  document.getElementById('segConsole').classList.toggle('active',S.view==='console');
+  document.getElementById('segList').classList.toggle('active',S.view==='list');
+  document.getElementById('consoleView').hidden=S.view!=='console';
+  document.getElementById('listView').hidden=S.view!=='list';
+  document.getElementById('profCnt').textContent=S.profiles.length;
+  document.getElementById('vwCmd').classList.toggle('on',S.mainTab==='cmd');
+  document.getElementById('vwSdr').classList.toggle('on',S.mainTab==='sdr');
+  document.getElementById('vwRaw').classList.toggle('on',S.mainTab==='raw');
+  document.getElementById('cmdTopWrap').hidden=S.mainTab!=='cmd';
+  document.getElementById('paneCmd').hidden=S.mainTab!=='cmd';
+  document.getElementById('paneSdr').hidden=S.mainTab!=='sdr';
+  document.getElementById('paneRaw').hidden=S.mainTab!=='raw';
+  document.getElementById('quickLoad').innerHTML='<option value="">快速切换配置…</option>'+S.profiles.map(p=>`<option value="${p.id}">${esc(p.data.name)}${p.id===S.runningId?'（运行中）':''}</option>`).join('');
+  renderServiceOnly();renderLeftList();renderCmdTable();renderSensorTable();renderProfiles();
+}
+function renderServiceOnly(){
+  const rp=S.profiles.find(p=>p.id===S.runningId),running=!!rp;
+  document.getElementById('svcBadge').className='bz-badge'+(running?' on':'');
+  document.getElementById('svcBadge').textContent=running?'ONLINE · 2 端口':'OFFLINE';
+  document.getElementById('bzOnline').textContent=running?rp.data.name:'— 无 —';
+  document.getElementById('bzPid').textContent=running?('PID '+S.pid):'空闲';
+  document.getElementById('bzAuth').textContent=(S.form.auth_mode==='strict'?('严格 '+S.form.auth_user):(S.form.auth_mode==='reject'?'拒绝登录':'宽松放行'));
+  document.getElementById('logLiveDot').style.display=running?'inline-block':'none';
+  document.getElementById('logCnt').textContent=S.logs.length;
+  document.getElementById('btnStop').disabled=!running;
+  const cs=canStartEditing(),bs=document.getElementById('btnStart');bs.disabled=!cs.ok;bs.title=cs.ok?'启动并绑定 UDP 623 与 TCP 443':cs.reason;
+  const bSave=document.getElementById('btnSave');bSave.classList.toggle('dirty',S.dirty);bSave.textContent=S.dirty?'● 保存配置档':'保存配置档';
+  const chip=document.getElementById('profChip');chip.classList.toggle('dirty',S.dirty);document.getElementById('profChipTxt').textContent=(S.dirty?'● 未保存 · ':'编辑中 · ')+S.form.name;
+  let note='保存多套配置，但 UDP 623 / TCP 443 同时只能被一套占用',warn=false;
+  if(S.runningId!==null&&S.editingId!==S.runningId){note=cs.reason+'（左侧列表切回运行中配置，或点「停止」）';warn=true;}
+  else if(S.dirty){note='探针返回或参数已修改 · 未保存（点「保存配置档」持久化）';warn=true;}
+  else if(running){note=`在线实例「${rp.data.name}」正在响应 ipmitool (623) 与 racadm (443) 采集`;}
+  const fn=document.getElementById('ftNote');fn.textContent=note;fn.classList.toggle('warn',warn);
+}
+function renderLeftList(){
+  const q=(document.getElementById('leftPQ').value||'').trim().toLowerCase();
+  const rows=S.profiles.filter(p=>!q||p.data.name.toLowerCase().includes(q)||p.data.hostname.toLowerCase().includes(q));
+  document.getElementById('leftPCnt').textContent=S.profiles.length+' 套';
+  document.getElementById('leftPList').innerHTML=rows.map(p=>{const on=p.id===S.runningId;return `<div class="pitem ${p.id===S.editingId?'sel':''}" onclick="selectProfile(${p.id})"><div class="pitem-main"><div class="pitem-n">${esc(p.data.name)}</div><div class="pitem-m">${esc(p.data.hostname)} · 7 探针</div></div>${on?'<span class="run-tag"><i></i>运行中</span>':'<span class="idle-tag">备用</span>'}</div>`;}).join('');
+}
+function summarizeCmd(key){
+  const st=S.cmdMock[key];
+  if(st.mode==='error')return {line:'命令报错 · exit code 1',sub:st.proto?'stderr 返回连接/会话失败文本':''};
+  if(st.mode==='empty')return {line:'（空 stdout · exit 0）',sub:'用于测试监控端空结果/解析容错'};
+  const out=effectiveOutput(key),first=out.text.split('\n').find(l=>l.trim())||'';
+  const lines=out.text.split('\n').filter(l=>l.trim()).length;
+  const custom=st.custom!==null?'自定义原文':'自动联动';
+  return {line:first.length>48?first.slice(0,48)+'…':first,sub:`${custom} · ${lines} 行`};
+}
+function renderCmdTable(){
+  const q=S.cmdQuery.trim().toLowerCase();
+  const list=CMD_DEFS.filter(c=>(S.cmdFilter==='all'||(S.cmdFilter==='rac')===(c.proto==='rac'))&&(!q||c.key.toLowerCase().includes(q)||c.tmpl.toLowerCase().includes(q)));
+  document.getElementById('cmdRows').innerHTML=list.map(c=>{
+    const sum=summarizeCmd(c.key),m=S.cmdMock[c.key].mode;
+    return `<tr>
+      <td><div class="cnst">${c.key}</div><div class="ctmpl">${esc(c.tmpl)}</div></td>
+      <td><span class="pill ${c.proto}">${c.port}</span></td>
+      <td><select class="mode-sel" onchange="setCmdMode('${c.key}',this.value)"><option value="normal" ${m==='normal'?'selected':''}>正常返回</option><option value="empty" ${m==='empty'?'selected':''}>空结果</option><option value="error" ${m==='error'?'selected':''}>命令报错</option></select></td>
+      <td><div class="sum-line" title="${esc(sum.line)}">${esc(sum.line)}</div><div class="sum-sub">${esc(sum.sub)}</div></td>
+      <td><button class="btn sm" onclick="openCmdModal('${c.key}','prev')">预览</button> <button class="btn sm" onclick="openCmdModal('${c.key}','edit')">编辑</button></td>
+    </tr>`;
+  }).join('');
+  const ok=CMD_DEFS.filter(c=>S.cmdMock[c.key].mode==='normal').length,em=CMD_DEFS.filter(c=>S.cmdMock[c.key].mode==='empty').length,er=CMD_DEFS.filter(c=>S.cmdMock[c.key].mode==='error').length;
+  const cu=CMD_DEFS.filter(c=>S.cmdMock[c.key].custom!==null).length;
+  document.getElementById('cmdMetaStrip').innerHTML=`<span>覆盖探针 <span class="v">7 / 7</span></span><span>正常返回 <span class="v">${ok}</span></span><span>空结果 <span class="v">${em}</span></span><span>模拟报错 <span class="v">${er}</span></span><span>自定义原文 <span class="v">${cu} 条</span>（其余按底层数据联动）</span>`;
+}
+function renderSensorTable(){
+  const {sensors}=parseSensorsText(S.form.sensors);
+  document.getElementById('sensorRows').innerHTML=sensors.map(s=>{const st=S.liveStates[s.name]||'ok',v=S.live[s.name]!==undefined?S.live[s.name]:s.value;return `<tr><td><span class="pill ${st}">${st}</span></td><td><b>${esc(s.name)}</b><div class="mini-help">${esc(s.type)}</div></td><td class="mono" style="font-weight:700;font-size:16px">${fmtNum(v)} <span style="font-weight:400;color:var(--ink-3);font-size:11px">${esc(s.units)}</span></td><td class="mono">${fmtNum(s.range[0])} ~ ${fmtNum(s.range[1])}</td><td class="mono">${'warn' in s.thresholds?s.thresholds.warn:'-'} / ${'crit' in s.thresholds?s.thresholds.crit:'-'}</td><td class="mono">${s.strategy}</td></tr>`;}).join('');
+}
+function rdata_auth_label(p){const m=p.data.auth_mode;return m==='strict'?('严格 '+p.data.auth_user):(m==='reject'?'拒绝':'宽松');}
+function renderProfiles(){
+  const q=(document.getElementById('profSearch').value||'').trim().toLowerCase();
+  const rows=S.profiles.filter(p=>!q||p.data.name.toLowerCase().includes(q)||p.data.hostname.toLowerCase().includes(q));
+  document.getElementById('listCount').textContent=rows.length+' 套';
+  document.getElementById('profRows').innerHTML=rows.map(p=>{const on=p.id===S.runningId,st=S.runningId!==null;return `<tr><td><b>${esc(p.data.name)}</b></td><td class="mono">${esc(p.data.hostname)}</td><td><span class="meta-tag">tick ${esc(p.data.tick)}s</span><span class="meta-tag">7 探针</span><span class="meta-tag">认证：${rdata_auth_label(p)}</span></td><td>${on?'<span class="run-tag"><i></i>运行中</span>':'<span style="color:var(--ink-3)">未运行</span>'}</td><td><div style="display:flex;gap:5px"><button class="btn sm primary" ${st?'disabled':''} onclick="loadProfileForAction(${p.id},'start')">启动</button><button class="btn sm" onclick="loadProfileForAction(${p.id},'probe')">自检</button><button class="btn sm" ${S.runningId===null?'disabled':''} onclick="stopSim()">停止</button><button class="btn sm danger-text" ${on?'disabled':''} onclick="deleteProfileNamed(${p.id})">删除</button></div></td></tr>`;}).join('');
+}
+function findInRaw(){const q=document.getElementById('rawFind').value,ta=document.getElementById('sensorsTa');if(!q)return;let i=ta.value.toLowerCase().indexOf(q.toLowerCase(),ta.selectionEnd||0);if(i<0)i=ta.value.toLowerCase().indexOf(q.toLowerCase());if(i>=0){ta.focus();ta.setSelectionRange(i,i+q.length);}}
+function resetDefaultSensors(){S.form.sensors=DEFAULT_SENSORS;document.getElementById('sensorsTa').value=DEFAULT_SENSORS;computePreview();syncDirty();render();}
+
+/* ---------- 7 命令预览/编辑弹层 ---------- */
+function openCmdModal(key,tab){
+  S.activeCmd=key;S.cmdModalOpen=true;S.cmdModalTab=tab||'prev';
+  document.getElementById('cmdOverlay').hidden=false;
+  // 同步编辑器文本
+  document.getElementById('cmdEditTa').value=S.cmdMock[key].custom!==null?S.cmdMock[key].custom:effectiveOutput(key).text;
+  renderCmdModalSide();renderCmdModalMain(false);
+}
+function closeCmdModal(){S.cmdModalOpen=false;document.getElementById('cmdOverlay').hidden=true;syncDirty();render();}
+function setCmdModalTab(t){S.cmdModalTab=t;if(t==='edit'){const st=S.cmdMock[S.activeCmd];document.getElementById('cmdEditTa').value=st.custom!==null?st.custom:autoOutput(S.activeCmd);}renderCmdModalMain(false);}
+function stepCmd(d){const i=CMD_DEFS.findIndex(c=>c.key===S.activeCmd);const n=(i+d+CMD_DEFS.length)%CMD_DEFS.length;openCmdModal(CMD_DEFS[n].key,S.cmdModalTab);}
+function selectModalCmd(key){openCmdModal(key,S.cmdModalTab);}
+function togglePowerState(){
+  S.powerOn=!S.powerOn;
+  // 联动清除电源两条命令的旧自定义覆盖（若它们只是纯文本联动状态），保证状态一致
+  if(S.cmdMock.POWER_STATUS.custom!==null){S.cmdMock.POWER_STATUS.custom=S.powerOn?'Chassis Power is on\n':'Chassis Power is off\n';}
+  if(S.cmdMock.CHASSIS_STATUS.custom!==null){S.cmdMock.CHASSIS_STATUS.custom=null;}
+  syncDirty();renderCmdTable();if(S.cmdModalOpen)renderCmdModalMain(true);
+}
+function resetCmdCustom(){S.cmdMock[S.activeCmd].custom=null;syncDirty();renderCmdTable();openCmdModal(S.activeCmd,'prev');toast('已恢复按底层数据自动联动生成');}
+function renderCmdModalSide(){
+  document.getElementById('cmdSideList').innerHTML=CMD_DEFS.map(c=>{const m=S.cmdMock[c.key].mode,cu=S.cmdMock[c.key].custom!==null;return `<div class="cs-it ${c.key===S.activeCmd?'on':''}" onclick="selectModalCmd('${c.key}')"><div class="cs-n"><span>${c.key.length>21?c.key.slice(0,20)+'…':c.key}</span><span style="font-size:10px;color:${m==='normal'?(cu?'var(--accent)':'var(--ok)'):'var(--warn)'}">${m==='normal'?(cu?'自定义':'正常'):(m==='empty'?'空':'报错')}</span></div><div class="cs-t">${c.proto==='rac'?'Dell racadm':'ipmitool'} · ${esc(c.title)}</div></div>`;}).join('');
+}
+function renderCmdModalMain(keepTa){
+  const key=S.activeCmd,st=S.cmdMock[key],def=CMD_MAP[key];
+  document.getElementById('pvSubCmd').textContent=subCmdText(key);document.getElementById('pvProtoTag').textContent=def.proto==='rac'?'HTTPS / WS-Man · TCP 443':'RMCP+ · UDP 623';
+  document.getElementById('mModeSel').value=st.mode;
+  document.getElementById('cmTabPrev').classList.toggle('active',S.cmdModalTab==='prev');
+  document.getElementById('cmTabEdit').classList.toggle('active',S.cmdModalTab==='edit');
+  document.getElementById('customBadgeBtn').hidden=st.custom===null;
+  document.getElementById('tacChkWrap').hidden=key!=='SEL_LOG';
+  document.getElementById('powerLinkWrap').hidden=!(key==='POWER_STATUS'||key==='CHASSIS_STATUS');
+  document.getElementById('pwBtn').textContent='Chassis Power: '+(S.powerOn?'on':'off');
+  const prev=S.cmdModalTab==='prev';
+  document.getElementById('cmPrevBox').hidden=!prev;document.getElementById('cmdEditTa').hidden=prev;
+  if(prev){
+    const out=effectiveOutput(key);let text=out.text;
+    let stream=out.stream,code=out.code;
+    if(key==='SEL_LOG'&&code===0&&document.getElementById('pvTac').checked){text=text.split(/\n/).filter(l=>l.length).reverse().join('\n')+(text?'':'');text=text?text+'\n':'';}
+    document.getElementById('termPre').textContent=text||'（stdout 为空 — 监控端进程收到 0 字节标准输出）';
+    document.getElementById('termPre').style.color=text?'#E8EAEF':'#8C939E';
+    document.getElementById('termExitTxt').textContent='exit code: '+code;
+    document.getElementById('termStreamTxt').textContent=code===0?'stdout':'stderr';
+    document.getElementById('termLed').className='led '+(code===0?'ok':'');
+    if(code!==0)document.getElementById('termLed').style.background='var(--err)';else document.getElementById('termLed').style.background='';
+    document.getElementById('termBytes').textContent=new TextEncoder().encode(out.text).length+' B';
+  }else if(!keepTa){
+    if(!document.getElementById('cmdEditTa').matches(':focus'))document.getElementById('cmdEditTa').value=st.custom!==null?st.custom:autoOutput(key);
+  }
+  const hints={
+    POWER_STATUS:'输出单行 “Chassis Power is on”（或 off）。上方切换电源联动按钮会同步更新 CHASSIS_STATUS 的 System Power，保证监控两次查询不矛盾。',
+    CHASSIS_STATUS:'11 行键值输出；与 POWER_STATUS 共享电源开关状态。若需专门测试「Power Fault」等异常字段，可在“编辑返回原文”修改对应行。',
+    FRU:'标准 “ipmitool fru” 输出（FRU Device Description + 缩进 Key : Value 块，兼容仓库 fru_print.txt 解析规则），支持多 FRU 设备。',
+    SDR_LIST:'注意监控跑的是 “sdr elist”（紧凑 6 列格式），与 “sensor list” 的 10 列格式不同。默认由「传感器」视图读数自动渲染；实现时需用真实 ipmitool sdr elist 样例校准列宽与离散量格式。',
+    SEL_LOG:'命令末尾带 shell 管道 “| tac”|命令末尾带 shell 管道 “| tac”：管道在监控端执行，Mock 服务在协议层只需像真 BMC 一样按正序返回最近 10 条 SEL。勾选右上角“模拟 | tac”|协议层只需像真 BMC 一样按正序返回最近 10 条 SEL。勾选右上角“模拟 | tac”可核对监控最终拿到的逆序行。',
+    DELL_HWINVENTORY:'真实 racadm 远程模式走 iDRAC HTTPS/WS-Man（TCP 443），“--nocertwarn” 跳过自签证书校验。返回格式为 `[InstanceID: ...]` 分段 + `Key = Value` 行，与 `---` 分隔线。',
+    DELL_SEL_LOG:'与 `SEL_LOG` 同一组底层事件，但渲染为 racadm `getsel` 专属格式：`Record:` / `Date/Time:` / `Source:` / `Severity:` / `Description:` 五行一组 + 分隔线。'
+  };
+  document.getElementById('cmHint').textContent=hints[key]||'';
+}
+document.getElementById('cmdEditTa').addEventListener('input',e=>{S.cmdMock[S.activeCmd].custom=e.target.value;syncDirty();renderCmdModalSide();renderCmdTable();renderServiceOnly();});
+document.getElementById('cmdOverlay').addEventListener('mousedown',e=>{if(e.target.id==='cmdOverlay')closeCmdModal();});
+
+/* 参数弹层（保留原 13 个非 name/sensors 字段） */
+function openParamsModal(tab){S.paramOpen=true;S.paramTab=tab||'run';document.getElementById('paramOverlay').hidden=false;renderParamsModal();}
+function closeParamsModal(){S.paramOpen=false;document.getElementById('paramOverlay').hidden=true;render();}
+function setParamTab(t){S.paramTab=t;renderParamsModal();}
+function renderParamsModal(){
+  document.getElementById('pmProfName').textContent=S.form.name;
+  document.getElementById('pmT1').classList.toggle('active',S.paramTab==='run');document.getElementById('pmT2').classList.toggle('active',S.paramTab==='out');document.getElementById('pmT3').classList.toggle('active',S.paramTab==='json');document.getElementById('pmT4').classList.toggle('active',S.paramTab==='auth');
+  const b=document.getElementById('paramBody'),f=S.form;
+  if(S.paramTab==='run'){
+    b.innerHTML=`<div class="p-grid">${fld('告警主机名 hostname','hostname',f.hostname)}${fld('刷新周期 tick（秒）','tick',f.tick)}${fld('随机种子 seed','seed',f.seed)}${fld('持续时长 duration（秒）','duration',f.duration)}</div><div class="sec-sub">端口说明</div><p style="font-size:12px;color:var(--ink-2);line-height:1.7">因 Java 常量未传 -p 端口，IPMI 固定监听 UDP 623，Dell racadm 固定监听 TCP 443（HTTPS）。同一时刻仅允许一套配置运行。</p>`;
+  }else if(S.paramTab==='auth'){
+    const m=f.auth_mode||'accept_any', strict=m==='strict';
+    b.innerHTML=`<div class="sec-sub" style="margin-top:4px;border-top:none;padding-top:4px">外部探针连接认证（RMCP+ 会话 / racadm 登录）</div>
+    <div style="display:flex;flex-direction:column;gap:8px;padding:4px 4px 10px">
+      <label class="chk" style="align-items:flex-start"><input type="radio" name="authm" value="accept_any" ${m==='accept_any'?'checked':''} data-am="1"><span><b>宽松放行（默认）</b> · 监控端按协议发起登录即放行，不校验其传入的用户名密码是否与本配置一致（仅完成 lanplus 会话握手）</span></label>
+      <label class="chk" style="align-items:flex-start"><input type="radio" name="authm" value="strict" ${m==='strict'?'checked':''} data-am="1"><span><b>严格校验账号密码</b> · 监控命令里的 -U/-P 必须等于下方填写的账号密码，否则拒绝（模拟“密码配错 / 认证失败”场景）</span></label>
+      <label class="chk" style="align-items:flex-start"><input type="radio" name="authm" value="reject" ${m==='reject'?'checked':''} data-am="1"><span><b>拒绝一切登录</b> · 所有会话一律拒绝（ipmitool 报认证失败，racadm 返回 HTTP 401），用于演练监控鉴权异常告警</span></label>
+    </div>
+    <div class="p-grid" style="border-top:1px solid var(--line);padding-top:12px">
+      ${fld('Mock 服务用户名 auth_user','auth_user',f.auth_user).replace('class="ctl mono"','class="ctl mono" '+(strict?'':'disabled'))}
+      <div class="f-cell"><span class="lab">Mock 服务密码 auth_pass</span><div style="display:flex;gap:6px"><input class="ctl mono" type="password" id="authPassInput" data-k="auth_pass" value="${esc(f.auth_pass)}" ${strict?'':'disabled'} style="flex:1"><button class="btn sm" onclick="const i=document.getElementById('authPassInput');i.type=i.type==='password'?'text':'password'">显隐</button></div></div>
+    </div>
+    <div style="padding:4px;font-size:11.5px;color:var(--ink-3);line-height:1.7">说明：监控 Java 模板固定带 -U/-P（或 -u/-p）与 lanplus，客户端必然携带凭据并完成会话握手；这里决定的是 Mock 服务端“校不校验”。IPMI 2.0 常用密码上限 20 字节，超长会在 RAKP 握手失败。严格模式仅在上方选「严格校验」时生效。其它服务器采集时 -H 填运行本工具的机器内网 IP，不要用 127.0.0.1。</div>`;
+  }else if(S.paramTab==='out'){
+    b.innerHTML=`<div class="p-grid"><div class="f-cell" style="grid-column:1/-1"><span class="lab">导出目录 export_dir</span><input class="ctl mono" data-k="export_dir" value="${esc(f.export_dir)}"></div><div style="display:flex;gap:20px"><label class="chk"><input type="checkbox" data-bk="export_csv" ${f.export_csv?'checked':''}>导出 sdr.csv</label><label class="chk"><input type="checkbox" data-bk="export_json" ${f.export_json?'checked':''}>导出 sensors.json</label></div></div><div class="sec-sub">Syslog 告警联动</div><div class="p-grid"><div style="grid-column:1/-1"><label class="chk"><input type="checkbox" data-bk="syslog_enabled" ${f.syslog_enabled?'checked':''}>启用 Syslog 转发</label></div>${fld('目标地址 syslog_host','syslog_host',f.syslog_host)}${fld('目标端口 syslog_port','syslog_port',f.syslog_port)}<div class="f-cell"><span class="lab">协议</span><select class="ctl mono" data-k="syslog_transport"><option value="udp" ${f.syslog_transport==='udp'?'selected':''}>udp</option><option value="tcp" ${f.syslog_transport==='tcp'?'selected':''}>tcp</option></select></div><div class="f-cell"><span class="lab">Severity</span><select class="ctl mono" data-k="severity">${SEVERITIES.map(x=>`<option ${x===f.severity?'selected':''}>${esc(x)}</option>`).join('')}</select></div><div class="f-cell"><span class="lab">Facility</span><select class="ctl mono" data-k="facility">${FACILITIES.map(x=>`<option ${x===f.facility?'selected':''}>${esc(x)}</option>`).join('')}</select></div></div>`;
+  }else{
+    b.innerHTML=`<div style="padding:8px 4px;font-size:12px;color:var(--ink-2)">以下 JSON 汇总当前参数（原 15 项 + 认证策略）+ 7 条探针的返回策略与自定义原文（供实现阶段持久化到配置档 payload）：</div><div class="j-box">${esc(JSON.stringify({form:{...f,sensors:'<15 字段中的 sensors 原文，共 '+S.form.sensors.split('\n').length+' 行>'},cmd_mock:S.cmdMock},null,2))}</div>`;
+  }
+}
+function fld(label,k,val){return `<div class="f-cell"><span class="lab">${label}</span><input class="ctl mono" data-k="${k}" value="${esc(val)}"></div>`;}
+document.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;S.form[k]=e.target.value;syncDirty();renderServiceOnly();renderSensorTable();});
+document.addEventListener('change',e=>{if(e.target.dataset.am){S.form.auth_mode=e.target.value;syncDirty();renderParamsModal();renderServiceOnly();return;}const k=e.target.dataset.k,bk=e.target.dataset.bk;if(k)S.form[k]=e.target.value;if(bk)S.form[bk]=e.target.checked;if(k||bk){syncDirty();if(S.paramOpen)renderParamsModal();}});
+document.getElementById('nameInput').addEventListener('input',e=>{S.form.name=e.target.value;syncDirty();renderServiceOnly();renderLeftList();});
+document.getElementById('sensorsTa').addEventListener('input',e=>{S.form.sensors=e.target.value;computePreview();syncDirty();renderSensorTable();renderCmdTable();renderServiceOnly();});
+
+/* 日志弹层 */
+function openLogModal(){S.logOpen=true;S.logFilter='all';document.getElementById('logOverlay').hidden=false;renderLogList();}
+function closeLogModal(){S.logOpen=false;document.getElementById('logOverlay').hidden=true;}
+function setLogFilter(f,btn){S.logFilter=f;document.querySelectorAll('#logOverlay .seg button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderLogList();}
+function renderLogList(){if(!S.logOpen)return;const list=S.logs.filter(l=>S.logFilter==='all'||l.kind===S.logFilter);document.getElementById('logBody').innerHTML=list.length?list.map(l=>`<div class="lg-item"><div class="lg-line"><span class="lg-time">${esc(l.time)}</span><span class="lv ${l.level}">${l.level.toUpperCase()}</span><span class="lg-msg">${esc(l.text)}</span></div></div>`).join(''):'<div style="padding:30px;text-align:center;color:var(--ink-3)">暂无记录</div>';document.getElementById('lgSummary').textContent='共 '+list.length+' 条';document.getElementById('logBody').scrollTop=document.getElementById('logBody').scrollHeight;}
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeCmdModal();closeLogModal();closeParamsModal();}});
+document.getElementById('logOverlay').addEventListener('mousedown',e=>{if(e.target.id==='logOverlay')closeLogModal();});
+document.getElementById('paramOverlay').addEventListener('mousedown',e=>{if(e.target.id==='paramOverlay')closeParamsModal();});
+
+computePreview();render();
+addLog('info','sys','就绪：支持 5 条 ipmitool (UDP 623) + 2 条 racadm (TCP 443) 探针结果模拟。');
+</script>
+</body>
+</html>

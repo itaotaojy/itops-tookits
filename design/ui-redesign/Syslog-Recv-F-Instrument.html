@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Syslog 接收 · 现场采集台（精密仪器 F · 运维版）</title>
+<style>
+:root{
+  --bg:#E8E7E1;--plate:#F8F7F3;--plate-2:#F0EFE9;--card:#FFFFFF;
+  --line:#D6D4CB;--line-2:#C2C0B7;--ink:#1B1D20;--ink-2:#4D5158;--ink-3:#7C8088;
+  --accent:#FF4D00;--accent-hover:#E64400;--accent-soft:#FFF0E8;
+  --ok:#18794E;--ok-bright:#2FD27D;--ok-soft:#E6F5EC;--warn:#B36800;--warn-soft:#FFF5E0;--err:#D13B2B;--err-soft:#FCECE9;
+  --pri-ink:#B33A00;--ok-ink:#18794E;--warn-ink:#8A5200;--err-ink:#B22A1B;
+  --strip-bg:#FBF5F0;--strip-line:#E9CDBD;
+  --bezel:#191B1F;--bezel-2:#22252B;--bezel-line:#31353D;--bezel-ink:#F2F1EC;--bezel-dim:#8C919B;
+  --mono:Consolas,"SF Mono","JetBrains Mono","Cascadia Mono",Menlo,monospace;
+  --sans:"Inter","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font:12.5px/1.45 var(--sans);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+.sp{flex:1}
+
+.ops-shell{display:flex;height:100vh;width:100vw;overflow:hidden;color:var(--ink)}
+
+/* ===== 左侧深色仪表轨 ===== */
+.rail{width:54px;background:#1B1D21;color:#B9BDC5;display:flex;flex-direction:column;align-items:center;flex:none;border-right:1px solid #101114;z-index:5}
+.rail-logo{width:34px;height:34px;margin:10px 0 14px;border-radius:7px;background:#25282E;display:flex;align-items:center;justify-content:center;border:1px solid #343841}
+.rail-logo img{width:26px;height:26px;object-fit:contain;display:block}
+.rail-btn{width:40px;height:46px;margin-bottom:6px;border:1px solid transparent;border-radius:6px;background:transparent;color:#8E939C;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:background .1s,color .1s}
+.rail-btn b{font:700 11px var(--mono);letter-spacing:.04em}
+.rail-btn span{font-size:9px;color:inherit}
+.rail-btn:hover{background:#25282E;color:#EAE9E4}
+.rail-btn.active{background:#2B241F;color:#FF6A33;border-color:#553321}
+.rail-foot{margin-top:auto;padding:10px 0 12px;display:flex;flex-direction:column;gap:6px}
+
+.stage{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;background:radial-gradient(#D4D2C9 1px,transparent 1px) 0 0/22px 22px;background-color:var(--bg)}
+.stage>.topbar,.stage>.workarea,.stage>.log-strip{position:relative}
+.stage::before{content:"";position:absolute;inset:46px 0 34px 0;background:var(--bg);z-index:0}
+.stage>*{z-index:1}
+
+/* ===== 顶栏 ===== */
+.topbar{height:46px;flex:none;background:var(--plate);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 14px}
+.crumb{display:flex;align-items:baseline;gap:8px;margin-right:6px}
+.crumb b{font-size:14px;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+.crumb span{font:10.5px var(--mono);color:var(--ink-3);letter-spacing:.06em}
+.seg-tabs{display:flex;background:var(--plate-2);border:1px solid var(--line);border-radius:6px;padding:2px;gap:2px}
+.seg-tab{border:none;background:transparent;padding:4px 11px;font-size:12px;color:var(--ink-2);border-radius:4px;font-weight:500;display:inline-flex;align-items:center;gap:5px}
+.seg-tab.active{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08);font-weight:600}
+.seg-tab .cnt{font:700 10px var(--mono);color:var(--ink-3)}
+.prof-sel{height:29px;max-width:210px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:5px;padding:0 8px;font-size:12px;outline:none}
+.tbtn{height:29px;border:1px solid var(--line);background:var(--plate);color:var(--ink-2);border-radius:5px;padding:0 10px;font-size:12px;display:inline-flex;align-items:center;gap:5px}
+.tbtn:hover{background:var(--card);color:var(--ink);border-color:var(--line-2)}
+
+/* ===== 主工作台双栏 ===== */
+.workarea{flex:1;min-height:0;padding:12px 14px;overflow:hidden}
+.bench-grid{display:grid;grid-template-columns:368px minmax(0,1fr);gap:12px;height:100%;min-height:0}
+.plate{background:var(--plate);border:1px solid var(--line);border-radius:6px;box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 1px 2px rgba(20,22,26,.04);display:flex;flex-direction:column;min-height:0;min-width:0}
+.plate-hd{height:36px;flex:none;padding:0 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.sec-idx{font:700 10.5px var(--mono);color:var(--accent);letter-spacing:.04em}
+.plate-title{font-size:12.5px;font-weight:650;color:var(--ink)}
+.plate-sub{font:10px var(--mono);color:var(--ink-3);letter-spacing:.05em}
+.hd-meta{font:10px var(--mono);color:var(--ink-3);letter-spacing:.03em}
+
+/* ===== 左栏：监听配置 ===== */
+.listen-bd{padding:12px;display:flex;flex-direction:column;gap:11px;flex:1;min-height:0;overflow:auto}
+.save-state{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--ink-3);white-space:nowrap}
+.save-state .dot{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.save-state.dirty{color:var(--accent);font-weight:600}
+.save-state.dirty .dot{background:var(--accent)}
+.save-state.new{color:var(--warn);font-weight:600}
+.save-state.new .dot{background:var(--warn)}
+.f-cell{display:flex;flex-direction:column;gap:4px;min-width:0}
+.f-lab{font-size:11px;color:var(--ink-2);font-weight:500}
+.f-sub{font:400 10px var(--mono);color:var(--ink-3);margin-left:4px;font-style:normal;letter-spacing:.02em}
+.ctl{width:100%;height:30px;border:1px solid var(--line-2);border-radius:4px;background:var(--card);color:var(--ink);padding:0 8px;font-size:12px;outline:none}
+.ctl:focus{border-color:var(--ink);box-shadow:0 0 0 2px rgba(255,77,0,.12)}
+.ctl.invalid{border-color:var(--err);background:var(--err-soft)}
+.ctl::placeholder{color:#A3A69E}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.quick-chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:1px}
+.qchip{border:1px solid var(--line);background:var(--plate-2);color:var(--ink-2);font:10.5px var(--mono);border-radius:3px;padding:2px 7px;transition:.1s}
+.qchip:hover{border-color:var(--line-2);color:var(--ink);background:var(--card)}
+.qchip.on{border-color:var(--accent);color:var(--pri-ink);background:var(--accent-soft);font-weight:700}
+.hint-note{font-size:11px;color:var(--ink-3);line-height:1.5}
+.mini-seg{display:flex;border:1px solid var(--line-2);border-radius:4px;background:var(--plate-2);padding:2px;gap:2px;height:30px}
+.mini-seg button{flex:1;border:none;background:transparent;color:var(--ink-2);font:600 10.5px var(--mono);letter-spacing:.03em;border-radius:3px;text-transform:uppercase}
+.mini-seg button:hover{color:var(--ink)}
+.mini-seg button.active{background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.mini-seg button.active::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--accent);margin-right:4px;vertical-align:1px}
+
+/* 生效监听端点读数屏 */
+.endpoint-box{background:var(--bezel);border:1px solid #101114;border-radius:5px;padding:10px 12px;color:var(--bezel-ink);flex:none;position:relative;transition:box-shadow .15s}
+.endpoint-box.running{box-shadow:inset 0 0 0 1px rgba(47,210,125,.55)}
+.endpoint-box.invalid{box-shadow:inset 0 0 0 1px rgba(209,59,43,.7)}
+.ep-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ep-lab{font:10px var(--mono);letter-spacing:.09em;color:var(--bezel-dim)}
+.ep-state{font:700 9.5px var(--mono);padding:2px 7px;border-radius:3px;letter-spacing:.05em;background:rgba(255,255,255,.08);color:var(--bezel-dim);display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.ep-state .led{width:6px;height:6px;border-radius:50%;background:#6C717B}
+.endpoint-box.running .ep-state{background:rgba(47,210,125,.14);color:var(--ok-bright);border:1px solid rgba(47,210,125,.32)}
+.endpoint-box.running .ep-state .led{background:var(--ok-bright);box-shadow:0 0 0 2px rgba(47,210,125,.18);animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.ep-addr{font:700 25px/1.2 var(--mono);color:#FFFFFF;letter-spacing:-.01em;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ep-addr.err{color:#FF8A7A;font-size:19px}
+.ep-meta{font:11px var(--mono);color:var(--ok-bright);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.endpoint-box:not(.running) .ep-meta{color:#B7BCC4}
+.endpoint-box.invalid .ep-meta{color:#FF8A7A}
+.ep-foot{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--bezel-line);margin-top:8px;padding-top:6px;font:10px var(--mono);color:#B7BCC4;white-space:nowrap;overflow:hidden}
+.howto-box{border:1px dashed var(--line-2);background:var(--plate-2);border-radius:5px;padding:8px 10px;font-size:11px;line-height:1.62;color:var(--ink-2);margin-top:2px}
+.howto-box b{color:var(--ink);font-weight:650}
+.howto-box .mono{font-weight:600;color:var(--ink)}
+
+/* ===== 右栏：实时报文 ===== */
+.cap-bd{padding:11px 12px 0;display:flex;flex-direction:column;gap:9px;flex:1;min-height:0}
+.telemetry{display:flex;gap:10px;flex:none}
+.tally-box{width:246px;flex:none;background:var(--bezel);border:1px solid #101114;border-radius:5px;padding:9px 12px;color:var(--bezel-ink);position:relative}
+.tally-box::after{content:"";position:absolute;top:9px;right:10px;width:5px;height:5px;background:var(--accent);border-radius:1px}
+.tl-top{display:flex;align-items:center;gap:8px;font:10px var(--mono);letter-spacing:.09em;color:var(--bezel-dim)}
+.tl-num{font:700 32px/1.12 var(--mono);letter-spacing:-.02em;margin-top:3px;color:#FFFFFF}
+.tl-sub{display:flex;align-items:center;gap:6px;margin-top:4px;font:10.5px var(--mono);color:#B7BCC4;white-space:nowrap}
+.tl-sub b{color:#FFFFFF;font-weight:700}
+.tl-sub i{font-style:normal;color:#4A4F59}
+.dist-box{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:8px 12px;display:flex;flex-direction:column;gap:5px}
+.db-hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.db-title{font:10px var(--mono);color:var(--ink-3);letter-spacing:.08em}
+.db-meta{font-size:11px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dist-bar{display:flex;height:6px;background:var(--plate-2);border-radius:3px;overflow:hidden;gap:1px}
+.dist-seg{height:100%;transition:width .25s}
+.dist-legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:10.5px var(--mono);color:var(--ink-2);min-height:15px}
+.dist-legend .lg{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.dist-legend .sw{width:7px;height:7px;border-radius:2px;flex:none}
+.dist-legend b{color:var(--ink);font-weight:700}
+.db-foot{display:flex;align-items:center;gap:14px;font-size:10.5px;color:var(--ink-3);border-top:1px dashed var(--line);padding-top:4px;margin-top:auto;white-space:nowrap;overflow:hidden}
+.db-foot b{font-family:var(--mono);font-weight:600;color:var(--ink-2)}
+
+/* 筛选工具条 */
+.cap-toolbar{display:flex;align-items:center;gap:8px;flex:none;min-width:0}
+.search-box{display:flex;align-items:center;gap:5px;height:29px;border:1px solid var(--line-2);border-radius:4px;background:var(--card);padding:0 8px;width:214px;flex:none}
+.search-box .s-ic{color:var(--ink-3);font-size:13px}
+.search-box input{flex:1;min-width:0;border:none;outline:none;background:transparent;font-size:12px;color:var(--ink)}
+.search-box input::placeholder{color:#A3A69E}
+.sev-chips{display:flex;gap:4px;flex-wrap:nowrap;overflow:hidden}
+.sevchip{height:25px;border:1px solid var(--line);background:var(--card);border-radius:3px;padding:0 7px;font:11px var(--sans);color:var(--ink-2);display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.sevchip b{font:700 10px var(--mono);opacity:.75}
+.sevchip:hover{border-color:var(--line-2);color:var(--ink)}
+.sevchip.active{background:var(--ink);color:var(--card);border-color:var(--ink);font-weight:600}
+.switch-wrap{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-2);white-space:nowrap;flex:none}
+.switch{width:29px;height:16px;border-radius:999px;background:var(--line-2);position:relative;cursor:pointer;flex:none;transition:.12s}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:.12s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.switch.on{background:var(--ok)}
+.switch.on::after{left:15px}
+
+/* 报文表格 */
+.cap-table{flex:1;min-height:120px;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:5px;background:var(--card);overflow:hidden}
+.thead{flex:none;height:30px;display:grid;grid-template-columns:56px 108px 136px 116px 84px 122px minmax(0,1fr);align-items:center;padding:0 12px;background:var(--plate-2);border-bottom:1px solid var(--line);font:600 10.5px var(--sans);color:var(--ink-3);letter-spacing:.02em;white-space:nowrap}
+.tbody{flex:1;min-height:0;overflow:auto;position:relative;scrollbar-width:thin}
+.mrow{height:34px;display:grid;grid-template-columns:56px 108px 136px 116px 84px 122px minmax(0,1fr);align-items:center;padding:0 12px;border-bottom:1px solid var(--line);cursor:pointer;font-size:12px}
+.mrow:last-child{border-bottom:none}
+.mrow:hover{background:var(--plate)}
+.mrow.sel{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.mrow.unp:not(.sel){box-shadow:inset 3px 0 0 var(--warn)}
+.m-seq{font:700 10.5px var(--mono);color:var(--ink-3)}
+.mrow.sel .m-seq{color:var(--pri-ink)}
+.m-time,.m-peer{font:10.5px var(--mono);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-host{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:6px}
+.m-tag{font:10.5px var(--mono);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:6px}
+.m-content{font:11.5px var(--mono);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow.unp .m-content{color:var(--warn-ink)}
+.sev{display:inline-flex;align-items:center;justify-content:center;min-width:52px;font:700 9.5px var(--mono);padding:1.5px 7px;border-radius:3px;letter-spacing:.02em;text-transform:uppercase}
+.sev.err{background:var(--err-soft);color:var(--err-ink)}
+.sev.warn{background:var(--warn-soft);color:var(--warn-ink)}
+.sev.info{background:var(--ok-soft);color:var(--ok-ink)}
+.sev.debug{background:var(--plate-2);color:var(--ink-3)}
+.sev.unp{background:var(--plate-2);color:var(--ink-2);border:1px dashed var(--line-2);text-transform:none;font-family:var(--sans);font-weight:600}
+.empty-state{padding:34px 20px;text-align:center;color:var(--ink-3);font-size:12px;line-height:1.8}
+.empty-state b{display:block;color:var(--ink-2);font-size:12.5px;margin-bottom:2px}
+.no-match{padding:26px 16px;text-align:center;color:var(--ink-3);font-size:12px}
+.tbody::-webkit-scrollbar{width:8px}
+.tbody::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:6px}
+
+/* 选中报文详情 */
+.detail-box{flex:none;border:1px solid var(--line);border-radius:5px;background:var(--card);padding:9px 11px;display:flex;flex-direction:column;gap:7px;height:188px;overflow:hidden}
+.detail-box.empty{align-items:center;justify-content:center;color:var(--ink-3);font-size:12px}
+.detail-hd{display:flex;align-items:center;gap:7px;flex:none;min-width:0}
+.seq-badge{font:700 11px var(--mono);color:var(--pri-ink);background:var(--accent-soft);border:1px solid rgba(255,77,0,.28);border-radius:3px;padding:1px 6px;flex:none}
+.fmt-pill{font:700 10px var(--mono);padding:1.5px 7px;border-radius:3px;background:var(--ink);color:var(--card);letter-spacing:.03em;flex:none}
+.fmt-pill.raw{background:var(--warn-soft);color:var(--warn-ink)}
+.detail-meta{font:10.5px var(--mono);color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.btn{height:30px;border:1px solid var(--line-2);background:var(--card);color:var(--ink);border-radius:5px;padding:0 10px;font-size:11.5px;font-weight:550;display:inline-flex;align-items:center;justify-content:center;gap:5px;transition:background .1s,border-color .1s;white-space:nowrap}
+.btn:hover{background:var(--plate-2);border-color:var(--ink-3)}
+.btn.sm{height:27px;padding:0 8px;font-size:11px}
+.btn.ghost{background:transparent;border-color:var(--line)}
+.btn.ghost:hover{background:var(--plate-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.btn.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.btn.primary:disabled{background:var(--plate-2);border-color:var(--line);color:var(--ink-3);cursor:default;box-shadow:none}
+.btn.danger-text{color:var(--err-ink)}
+.btn.danger-text:hover{background:var(--err-soft);border-color:rgba(209,59,43,.35)}
+.btn:disabled{opacity:.55;cursor:default;pointer-events:none}
+.detail-box .btn.sm{flex:none}
+
+.struct{background:var(--plate-2);border:1px solid var(--line);border-radius:4px;padding:5px 8px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-family:var(--mono);font-size:10.5px;line-height:1.75;flex:none;overflow:hidden;max-height:46px}
+.tok{padding:0 6px;border-radius:3px;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.tok .k{opacity:.55;margin-right:4px;font-size:9.5px}
+.t-pri{background:var(--accent-soft);color:var(--pri-ink);font-weight:700}
+.t-ver,.t-ts,.t-mid{background:var(--card);color:var(--ink-2);border:1px solid var(--line)}
+.t-host{background:var(--ok-soft);color:var(--ok-ink)}
+.t-app{background:var(--warn-soft);color:var(--warn-ink)}
+.t-msg{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.struct .sep{color:var(--ink-3);font-size:10px}
+.meta-inline{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;padding:4px 8px;background:var(--plate-2);border:1px solid var(--line);border-radius:4px;font-size:10.5px;color:var(--ink-3);flex:none;white-space:nowrap;overflow:hidden;max-height:28px}
+.meta-inline b{font-family:var(--mono);font-weight:600;color:var(--ink);margin-left:3px}
+.meta-inline i{font-style:normal;color:var(--line-2)}
+.raw-box{flex:1;min-height:0;background:var(--bezel);border-left:3px solid var(--ok-bright);border-radius:4px;padding:6px 10px 7px;color:#D6D9DF;font:11px/1.6 var(--mono);overflow:auto;word-break:break-all;white-space:pre-wrap;scrollbar-width:thin}
+.raw-box.unp{border-left-color:var(--warn)}
+.raw-cap{display:block;font:9.5px var(--mono);letter-spacing:.08em;color:var(--bezel-dim);margin-bottom:3px;user-select:none}
+.unp-note{flex:none;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--warn-ink);background:var(--warn-soft);border:1px solid #EBD49D;border-radius:4px;padding:4px 8px}
+[data-theme="rack"] .unp-note{border-color:#5C4A22}
+
+/* 底部动作条（与发送台一致的位置与顺序） */
+.merged-footer{flex:none;padding:9px 12px;border-top:1px solid var(--line);background:var(--plate);display:flex;align-items:center;gap:7px;border-radius:0 0 6px 6px}
+.merged-footer .btn{height:31px;padding:0 10px}
+.merged-footer .btn.primary.cta{height:37px;padding:0 20px;font-size:13px;font-weight:700;letter-spacing:.02em;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.foot-hint{font-size:11px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;padding-left:2px}
+.foot-hint.err{color:var(--err-ink);font-weight:600}
+
+/* ===== 配置档列表视图 ===== */
+.profiles-wrap{height:100%;display:flex;flex-direction:column;background:var(--plate);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.list-toolbar{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);flex:none}
+.list-toolbar .lt-title{font-size:13px;font-weight:700;color:var(--ink)}
+.list-toolbar .lt-count{font:11px var(--mono);color:var(--ink-3)}
+.list-search{height:31px;width:270px;border:1px solid var(--line-2);background:var(--card);color:var(--ink);border-radius:5px;padding:0 10px;font-size:12px;outline:none}
+.list-search:focus{border-color:var(--ink);box-shadow:0 0 0 2px rgba(255,77,0,.12)}
+.prof-scroll{flex:1;overflow:auto}
+.prof-table{width:100%;border-collapse:collapse}
+.prof-table th{text-align:left;font-size:11px;font-weight:600;color:var(--ink-3);padding:9px 16px;background:var(--plate-2);border-bottom:1px solid var(--line);white-space:nowrap}
+.prof-table td{padding:10px 16px;border-bottom:1px solid var(--line);vertical-align:middle}
+.prof-table tbody tr:hover{background:var(--card)}
+.prof-name{font-weight:650;color:var(--ink);font-size:13px}
+.prof-sub{font:11px var(--mono);color:var(--ink-3);margin-top:2px}
+.meta-tag{display:inline-block;font:700 10px var(--mono);background:var(--plate-2);border:1px solid var(--line);color:var(--ink-2);padding:1px 6px;border-radius:3px;letter-spacing:.03em}
+.row-actions{display:flex;justify-content:flex-end;gap:6px}
+.status-pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--ink-2);white-space:nowrap}
+.status-pill .led{width:6px;height:6px;border-radius:50%;background:var(--line-2)}
+.status-pill.live{color:var(--ok-ink);font-weight:600}
+.status-pill.live .led{background:var(--ok-bright);box-shadow:0 0 0 2px rgba(47,210,125,.15)}
+.prof-empty{padding:34px 16px!important;text-align:center;color:var(--ink-3);font-size:12px}
+.prof-foot{flex:none;display:flex;align-items:center;gap:8px;padding:9px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--ink-3);background:var(--plate)}
+
+/* ===== 底部日志细栏 ===== */
+.log-strip{height:34px;flex:none;background:#17191D;color:#D6D9DF;border-top:1px solid #0D0E11;transition:height .16s ease;display:flex;flex-direction:column;overflow:hidden}
+.log-strip.open{height:198px}
+.log-bar{height:33px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px;cursor:pointer;user-select:none}
+.log-title{font-size:11.5px;font-weight:600;color:#F0EFEA}
+.log-cnt{font:10px var(--mono);background:#2B2F36;color:#BFC4CE;padding:0 6px;border-radius:8px;line-height:16px}
+.log-latest{flex:1;font:11px var(--mono);color:#A7B0BC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.log-latest.lv-ok{color:#6EE7A8}.log-latest.lv-err{color:#FF8A7A}.log-latest.lv-warn{color:#FCD37D}
+.log-btn{font:11px var(--sans);color:#B9BEC7;background:transparent;border:1px solid #343943;border-radius:4px;padding:1px 8px;height:22px;cursor:pointer}
+.log-btn:hover{color:#fff;border-color:#5A616E}
+.log-body{flex:1;overflow:auto;padding:6px 14px 10px;font:11px/1.55 var(--mono);border-top:1px solid #282C34}
+.lg-line{white-space:pre-wrap;word-break:break-all;color:#C9CED8}
+.lg-ok{color:#6EE7A8}.lg-warn{color:#FCD37D}.lg-error{color:#FF8A7A}.lg-info{color:#C9CED8}
+
+/* ===== Toast ===== */
+.toast-stack{position:fixed;bottom:92px;right:16px;z-index:80;display:flex;flex-direction:column;gap:7px;pointer-events:none}
+.toast{pointer-events:auto;min-width:230px;max-width:430px;background:#1E2026;color:#F2F1EC;border-left:3px solid var(--ok-bright);border-radius:5px;padding:10px 13px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.22);display:flex;align-items:center;gap:10px}
+.toast.err{border-left-color:var(--err)}
+
+/* ===== 暗色机架主题 ===== */
+[data-theme="rack"]{--bg:#131518;--plate:#1B1E23;--plate-2:#21242B;--card:#22262D;--line:#2D313A;--line-2:#3B404B;--ink:#ECEBE6;--ink-2:#B2B7C0;--ink-3:#7E8592;--accent-soft:#34251E;--ok-soft:#1A2E25;--warn-soft:#332B1A;--err-soft:#362220;--pri-ink:#FF7A47;--ok-ink:#5CE69B;--warn-ink:#FCD37D;--err-ink:#FF8A7A;--strip-bg:#221F1E;--strip-line:#4A352A}
+[data-theme="rack"] .plate{box-shadow:none}
+[data-theme="rack"] .stage{background-image:none}
+[data-theme="rack"] .stage::before{display:none}
+[data-theme="rack"] .seg-tab.active{box-shadow:none}
+[data-theme="rack"] .ctl::placeholder,[data-theme="rack"] .search-box input::placeholder{color:#6B7280}
+</style>
+</head>
+<body>
+<div class="ops-shell" id="appRoot" data-theme="paper">
+  <!-- ===== 左侧深色仪表轨 ===== -->
+  <aside class="rail" aria-label="仪器功能轨">
+    <div class="rail-logo" title="IT-Ops Toolkit"><img src="assets/brand_white.png" alt="IT-Ops"></div>
+    <button class="rail-btn active" id="railRx" data-view-btn="console" title="Syslog 接收工作台"><b>RX</b><span>接收</span></button>
+    <button class="rail-btn" id="railPrf" data-view-btn="profiles" title="配置档列表"><b>PRF</b><span>配置</span></button>
+    <div class="rail-foot">
+      <button class="rail-btn" id="themeToggleBtn" title="切换暖纸白 / 暗色机架"><b id="themeBtnText">暗</b><span>主题</span></button>
+    </div>
+  </aside>
+
+  <div class="stage">
+    <!-- ===== 顶栏 ===== -->
+    <header class="topbar">
+      <div class="crumb"><b>Syslog 接收</b><span>FIELD CAPTURE · UDP / TCP / TLS</span></div>
+      <div class="seg-tabs" role="tablist">
+        <button class="seg-tab active" data-view-btn="console">接收台</button>
+        <button class="seg-tab" data-view-btn="profiles">配置档 <span class="cnt" id="topProfCount">3</span></button>
+      </div>
+      <select class="prof-sel" id="profileQuickSelect" title="快速载入配置档"></select>
+      <span class="sp"></span>
+      <span class="mono" id="topClock" style="font-size:11px;color:var(--ink-3)">--:--:--</span>
+    </header>
+
+    <!-- ===== 主工作台 ===== -->
+    <main class="workarea">
+      <!-- 接收台（双栏） -->
+      <section id="viewConsole" class="bench-grid">
+        <!-- 01 监听配置 -->
+        <section class="plate">
+          <div class="plate-hd">
+            <span class="sec-idx">01</span>
+            <span class="plate-title">监听配置</span>
+            <span class="plate-sub">LISTEN · ENDPOINT</span>
+            <span class="sp"></span>
+            <span class="save-state" id="saveState"><i class="dot"></i><span id="saveStateText">已保存</span></span>
+          </div>
+          <div class="listen-bd">
+            <div class="f-cell">
+              <label class="f-lab" for="cfgName">配置名称<span class="f-sub">name</span></label>
+              <input class="ctl" id="cfgName" type="text" value="default" placeholder="给这套接收配置起个名字，如：本机回环验证" spellcheck="false">
+            </div>
+
+            <!-- 暗色生效端点读数屏 -->
+            <div class="endpoint-box" id="endpointBox">
+              <div class="ep-top">
+                <span class="ep-lab">LISTEN ENDPOINT · 生效监听端点</span>
+                <span class="ep-state" id="epState"><i class="led"></i><span id="epStateText">STANDBY 待机</span></span>
+              </div>
+              <div class="ep-addr" id="epAddr">0.0.0.0:1514</div>
+              <div class="ep-meta" id="epMeta">UDP · 内存保留 1000 条</div>
+              <div class="ep-foot"><span id="epFootL">未监听</span><span id="epFootR">0.0.0.0 = 接收所有网卡</span></div>
+            </div>
+
+            <div class="f-cell">
+              <label class="f-lab" for="cfgHost">监听地址<span class="f-sub">host</span></label>
+              <input class="ctl mono" id="cfgHost" type="text" value="0.0.0.0" spellcheck="false">
+              <div class="quick-chips" id="hostChips">
+                <button class="qchip on" type="button" data-host="0.0.0.0">0.0.0.0 · 所有网卡</button>
+                <button class="qchip" type="button" data-host="127.0.0.1">127.0.0.1 · 仅本机回环</button>
+              </div>
+            </div>
+
+            <div class="grid2">
+              <div class="f-cell">
+                <label class="f-lab" for="cfgPort">监听端口<span class="f-sub">port</span></label>
+                <input class="ctl mono" id="cfgPort" type="text" value="1514" spellcheck="false">
+                <div class="quick-chips" id="portChips">
+                  <button class="qchip on" type="button" data-port="1514">1514</button>
+                  <button class="qchip" type="button" data-port="514">514 需管理员</button>
+                </div>
+              </div>
+              <div class="f-cell">
+                <span class="f-lab">传输协议<span class="f-sub">transport</span></span>
+                <div class="mini-seg" id="transportSeg">
+                  <button type="button" class="active" data-transport="udp">UDP</button>
+                  <button type="button" data-transport="tcp">TCP</button>
+                  <button type="button" data-transport="tls">TLS</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="f-cell">
+              <label class="f-lab" for="cfgMax">内存保留条数<span class="f-sub">max_events</span></label>
+              <input class="ctl mono" id="cfgMax" type="text" value="1000" spellcheck="false">
+              <div class="quick-chips" id="maxChips">
+                <button class="qchip" type="button" data-max="500">500</button>
+                <button class="qchip on" type="button" data-max="1000">1000</button>
+                <button class="qchip" type="button" data-max="5000">5000</button>
+                <button class="qchip" type="button" data-max="10000">10000</button>
+              </div>
+              <div class="hint-note">超出后丢弃最旧报文，防止内存无限增长。</div>
+            </div>
+
+            <div class="howto-box">
+              <b>怎么用</b>：启动监听后，设备把日志发到本机 IP 的 <span class="mono" id="howtoPort">1514</span> 端口（本机自发自收用 <span class="mono">127.0.0.1:<span id="howtoPort2">1514</span></span>）；收到的报文实时出现在右侧，可导出 CSV / JSON 复核。
+            </div>
+          </div>
+        </section>
+
+        <!-- 02 实时报文 -->
+        <section class="plate">
+          <div class="plate-hd">
+            <span class="sec-idx">02</span>
+            <span class="plate-title">实时报文</span>
+            <span class="plate-sub">CAPTURE · STREAM</span>
+            <span class="sp"></span>
+            <span class="hd-meta" id="hdMeta">0 条 · STANDBY</span>
+          </div>
+          <div class="cap-bd">
+            <!-- 读数屏 + 级别分布 -->
+            <div class="telemetry">
+              <div class="tally-box">
+                <div class="tl-top"><span>RECEIVED · 已接收</span></div>
+                <div class="tl-num" id="statTotal">0</div>
+                <div class="tl-sub"><span>可解析 <b id="statParsed">0</b></span><i>·</i><span>未解析 <b id="statFailed">0</b></span><i>·</i><span>速率 <b id="statRate">0</b>/s</span></div>
+              </div>
+              <div class="dist-box">
+                <div class="db-hd"><span class="db-title">级别分布 SEVERITY</span><span class="db-meta" id="distMeta">等待报文</span></div>
+                <div class="dist-bar" id="distBar"></div>
+                <div class="dist-legend" id="distLegend"></div>
+                <div class="db-foot">
+                  <span>运行时长 <b id="statUptime">00:00:00</b></span>
+                  <span>启动于 <b id="statStart">—</b></span>
+                  <span>内存保留 <b id="statCap">1000</b> 条</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 筛选工具条 -->
+            <div class="cap-toolbar">
+              <div class="search-box"><span class="s-ic">⌕</span><input id="searchInput" type="text" placeholder="筛选内容 / 主机 / 标签 / 对端…" spellcheck="false"></div>
+              <div class="sev-chips" id="sevChips">
+                <button class="sevchip active" type="button" data-sev="all">全部 <b id="cntAll">0</b></button>
+                <button class="sevchip" type="button" data-sev="high">err+ <b id="cntHigh">0</b></button>
+                <button class="sevchip" type="button" data-sev="warn">warning <b id="cntWarn">0</b></button>
+                <button class="sevchip" type="button" data-sev="info">info <b id="cntInfo">0</b></button>
+                <button class="sevchip" type="button" data-sev="debug">debug <b id="cntDebug">0</b></button>
+                <button class="sevchip" type="button" data-sev="unparsed">未解析 <b id="cntUnp">0</b></button>
+              </div>
+              <span class="sp"></span>
+              <label class="switch-wrap"><span class="switch on" id="autoScrollSw"></span>自动滚屏</label>
+            </div>
+
+            <!-- 报文列表 -->
+            <div class="cap-table">
+              <div class="thead">
+                <span>#</span><span>接收时间</span><span>对端</span><span>主机</span><span>级别</span><span>标签</span><span>内容</span>
+              </div>
+              <div class="tbody" id="msgRows"></div>
+            </div>
+
+            <!-- 选中报文详情 -->
+            <div class="detail-box" id="detailBox"></div>
+
+            <!-- 底部动作条 -->
+            <div class="merged-footer">
+              <button class="btn sm ghost" id="btnClear" type="button">清空已接收</button>
+              <button class="btn sm" id="btnCsv" type="button">导出 CSV</button>
+              <button class="btn sm" id="btnJson" type="button">导出 JSON</button>
+              <span class="foot-hint" id="footHint">启动监听后，报文会实时出现在上方列表</span>
+              <span class="sp"></span>
+              <button class="btn primary cta" id="btnStart" type="button">启动监听</button>
+              <button class="btn danger-text" id="btnStop" type="button">停止</button>
+              <button class="btn" id="btnSave" type="button">保存配置档</button>
+              <button class="btn danger-text" id="btnDel" type="button">删除配置档</button>
+              <button class="btn" id="btnLog" type="button">接收日志</button>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- 配置档列表视图 -->
+      <section id="viewProfiles" class="profiles-wrap" hidden>
+        <div class="list-toolbar">
+          <span class="lt-title">配置档</span>
+          <span class="lt-count" id="profCount">3 个</span>
+          <span class="sp"></span>
+          <input class="list-search" id="profSearch" type="text" placeholder="按名称 / 监听端点过滤…" spellcheck="false">
+          <button class="btn primary" id="btnNewProfile" type="button">新建配置</button>
+        </div>
+        <div class="prof-scroll">
+          <table class="prof-table">
+            <thead>
+              <tr><th>配置名称</th><th>监听端点</th><th>协议</th><th>内存保留</th><th>状态</th><th style="text-align:right">操作</th></tr>
+            </thead>
+            <tbody id="profTbody"></tbody>
+          </table>
+        </div>
+        <div class="prof-foot">保存配置档后，可在首页「最近配置」或这里一键载入 / 启动；点击任意一行可把它载入接收台。</div>
+      </section>
+    </main>
+
+    <!-- ===== 底部日志细栏 ===== -->
+    <footer class="log-strip" id="logStrip">
+      <div class="log-bar" id="logBar" title="点击展开 / 收起完整日志">
+        <span class="log-title">运行 / 接收日志</span>
+        <span class="log-cnt" id="logCount">0</span>
+        <span class="log-latest" id="logLatest">就绪</span>
+        <span class="mono" id="logLinesMeta" style="font-size:10px;color:#7C8088">0 行</span>
+        <button class="log-btn" data-log-act="copy" type="button">复制</button>
+        <button class="log-btn" data-log-act="export" type="button">导出</button>
+        <button class="log-btn" data-log-act="clear" type="button">清空</button>
+        <span class="log-btn" id="logToggleText" style="display:inline-flex;align-items:center">展开 ↑</span>
+      </div>
+      <div class="log-body" id="logBody"></div>
+    </footer>
+  </div>
+</div>
+<div class="toast-stack" id="toastStack"></div>
+
+<script>
+/* ============================================================
+ * Syslog 接收 · 现场采集台（精密仪器 F · 运维版）原型逻辑
+ * 契约对齐 internal/builtin/syslog/recv_tool.go：
+ *   字段：name / host / port / transport / max_events
+ *   按钮：start / stop / save_profile / delete_profile / clear / export_csv / export_json
+ *   表格列：# / 接收时间 / 对端 / 主机 / Facility / Severity / 标签 / 内容
+ * ============================================================ */
+const $ = id => document.getElementById(id);
+const FAC = ['kern','user','mail','daemon','auth','syslog','lpr','news','uucp','cron','authpriv','ftp','ntp','audit','alert','clock','local0','local1','local2','local3','local4','local5','local6','local7'];
+const SEV = ['emerg','alert','crit','err','warning','notice','info','debug'];
+
+const DEFAULT_CFG = { name:'default', host:'0.0.0.0', port:'1514', transport:'udp', maxEvents:'1000' };
+const PROFILES = [
+  { name:'default', host:'0.0.0.0', port:'1514', transport:'udp', maxEvents:'1000' },
+  { name:'本机回环验证', host:'127.0.0.1', port:'1514', transport:'udp', maxEvents:'500' },
+  { name:'防火墙日志集中', host:'0.0.0.0', port:'514', transport:'tcp', maxEvents:'5000' },
+];
+
+const state = {
+  view: 'console',
+  theme: 'paper',
+  running: true,
+  startedAt: null,
+  arrivals: [],
+  cfg: { ...DEFAULT_CFG },
+  baseline: { ...DEFAULT_CFG },
+  messages: [],
+  nextSeq: 1,
+  tplIdx: 11,
+  selected: null,
+  follow: true,
+  autoScroll: true,
+  filterSev: 'all',
+  search: '',
+  profSearch: '',
+  logs: [],
+  logSeq: 0,
+  logOpen: false,
+};
+
+/* ---------- 字段解析（与后端解析规则同构的精简版） ---------- */
+function parseRaw(raw){
+  // RFC 5424：<PRI>1 TS HOST APP PROCID MSGID SD MSG（SD 可为 - 或 [id ...]）
+  let m = raw.match(/^<(\d{1,3})>1 (\S+) (\S+) (\S+) (\S+) (\S+) (?:\[(.*?)\]|(-)) ?([\s\S]*)$/);
+  if (m){
+    const pri = +m[1];
+    return {
+      fmt:'RFC 5424', parsed:true, pri,
+      facility: pri >> 3, severity: pri & 7,
+      ts: m[2], host: m[3], tag: m[4], procid: m[5], msgid: m[6],
+      sd: m[7] ? '[' + m[7] + ']' : (m[8] || '-'),
+      content: m[9] || '',
+    };
+  }
+  m = raw.match(/^<(\d{1,3})>([A-Z][a-z]{2} \d{1,2} \d{2}:\d{2}:\d{2}) (\S+) ([^:\[\s]+)(?:\[(\d+)\])?: ?([\s\S]*)$/);
+  if (m){
+    const pri = +m[1];
+    return {
+      fmt:'RFC 3164', parsed:true, pri,
+      facility: pri >> 3, severity: pri & 7,
+      ts: m[2], host: m[3], tag: m[4], procid: m[5] || '', msgid:'', sd:'',
+      content: m[6] || '',
+    };
+  }
+  return { fmt:'RAW', parsed:false, pri:null, facility:null, severity:null, ts:'', host:'', tag:'', procid:'', msgid:'', sd:'', content: raw };
+}
+
+const TEMPLATES = [
+  { peer:'10.0.0.23:59600', raw:'<134>1 2026-12-24T10:21:33.123456+08:00 出口防火墙 出口防火墙 9828 - - devid="3" dname="出口防火墙" serial="xxxxxxx" vsys="root-vsys" time="1725966895" type="dns" session_id="7550921" module="dns" severity="info" duration="0" addr_src="10.0.0.x" addr_dst="4.x.x.x" nataddr_src="::" nataddr_dst="::" port_src="59600" port_dst="53" natport_src="0" natport_dst="0" action="permit" appname="DNS" rule="VPN_xxxxxx汉" proto="UDP" session_time="2475" sess_dev_id="0" sess_nth="3" zone_src="trust" zone_dst="trust" locale_src="内网" locale_dst="美国" app_category="APP_NETWORK" app_risk="4" dns_domain="self.events.data.microsoft.com" dns_host="0.0.0.0" dns_type="A" dns_cname="" dns_ttl="0" dns_rcode="5" dns_mx="" dns_txt="" dns_resp="response" dns_trans_id="20791" timestamp="1725966895948" dns_rr_code="1" dns_rr_value="" dns_len="48"' },
+  { peer:'10.0.0.5:51412', raw:'<189>1 2026-12-24T10:21:34.201000+08:00 core-fw-02 filterd 4821 FW-FLOW [fw@48577 src="10.0.12.8" dst="203.0.113.66" dpt="443"] interface eth-7 blocked TCP handshake action=drop session=88231' },
+  { peer:'10.0.0.8:52213', raw:'<38>Dec 24 10:21:35 core-sw-01 sshd[912]: Accepted publickey for ops from 10.0.8.41 port 52213 ssh2' },
+  { peer:'10.0.0.44:40988', raw:'heartbeat {"node":"edge-01","qps":128,"ok":true}' },
+  { peer:'10.0.0.23:59602', raw:'<187>1 2026-12-24T10:21:36.512308+08:00 出口防火墙 出口防火墙 3312 - - interface ge-0/0/7 link down, line protocol down (port 24)' },
+  { peer:'10.0.0.31:41122', raw:'<166>1 2026-12-24T10:21:37.018833+08:00 db-srv-03 systemd 1042 - - Started Session 421 of user root.' },
+  { peer:'10.0.0.12:514', raw:'<12>Dec 24 10:21:38 edge-gw-01 kernel: eth1: link flap detected, carrier lost for 1200ms' },
+  { peer:'10.0.0.51:37210', raw:'<143>1 2026-12-24T10:21:39.402110+08:00 app-01 orderd 7712 - - [trace] cache refresh skipped: ttl=54s hits=128' },
+  { peer:'10.0.0.23:59603', raw:'<130>1 2026-12-24T10:21:40.104522+08:00 出口防火墙 出口防火墙 2210 - - fan tray 2 failed, temperature rising (78C)' },
+  { peer:'10.0.0.23:59604', raw:'<129>1 2026-12-24T10:21:41.220481+08:00 出口防火墙 出口防火墙 2210 - - HA heartbeat lost: peer 10.0.12.1 unreachable for 3s' },
+  { peer:'10.0.0.17:38814', raw:'<30>Dec 24 10:21:42 backup-01 CRON[18821]: (root) CMD (/usr/local/bin/rotate-logs.sh)' },
+  { peer:'10.0.0.99:60011', raw:'504 5.7.1 <unknown[10.0.0.99]>: Client host rejected: Access denied' },
+];
+
+/* ---------- 小工具 ---------- */
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function pad(n, w=2){ return String(n).padStart(w, '0'); }
+function fmtTime(d){ return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())+'.'+pad(d.getMilliseconds(),3); }
+function fmtHMS(d){ return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds()); }
+function fmtStamp(d){ return ''+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds()); }
+function fmtUptime(ms){
+  const s = Math.max(0, Math.floor(ms/1000));
+  return pad(Math.floor(s/3600))+':'+pad(Math.floor((s%3600)/60))+':'+pad(s%60);
+}
+function byteLen(s){ return new TextEncoder().encode(s).length; }
+function truncate(s, n){ return s.length > n ? s.slice(0, n-1) + '…' : s; }
+function tagWithPid(m){
+  if (!m.parsed) return '—';
+  return m.tag + (m.procid ? '[' + m.procid + ']' : '');
+}
+function sevMeta(m){
+  if (!m.parsed) return { cls:'unp', label:'未解析', group:'unp' };
+  const s = m.severity;
+  const cls = s <= 3 ? 'err' : s === 4 ? 'warn' : s === 7 ? 'debug' : 'info';
+  return { cls, label: SEV[s] || String(s), group: cls };
+}
+function validPort(v){ return /^\d+$/.test(String(v).trim()) && +v >= 0 && +v <= 65535; }
+function validMax(v){ return /^\d+$/.test(String(v).trim()) && +v > 0; }
+function cfgError(){
+  if (!state.cfg.name.trim()) return '请填写配置名称';
+  if (!state.cfg.host.trim()) return '请填写监听地址（0.0.0.0 或 127.0.0.1）';
+  if (!validPort(state.cfg.port)) return '端口需为 0-65535 的整数';
+  if (!validMax(state.cfg.maxEvents)) return '内存保留条数需为正整数';
+  return '';
+}
+
+/* ---------- Toast / 日志 ---------- */
+function toast(msg, ok=true){
+  const el = document.createElement('div');
+  el.className = 'toast' + (ok ? '' : ' err');
+  el.textContent = msg;
+  $('toastStack').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .25s'; setTimeout(() => el.remove(), 260); }, 2600);
+}
+function addLog(level, text){
+  const t = new Date();
+  state.logs.push({ at: fmtHMS(t), level, text });
+  if (state.logs.length > 500) state.logs.splice(0, state.logs.length - 500);
+  renderLogs();
+}
+const LV_CLS = { ok:'lv-ok', warn:'lv-warn', error:'lv-err', info:'' };
+function renderLogs(){
+  const last = state.logs[state.logs.length - 1];
+  $('logCount').textContent = String(state.logs.length);
+  $('logLinesMeta').textContent = state.logs.length + ' 行';
+  if (last){
+    $('logLatest').className = 'log-latest ' + (LV_CLS[last.level] || '');
+    $('logLatest').textContent = '[' + last.at + '] ' + last.level + ' ' + last.text;
+  } else {
+    $('logLatest').className = 'log-latest';
+    $('logLatest').textContent = '就绪';
+  }
+  const body = $('logBody');
+  body.innerHTML = state.logs.map(l =>
+    '<div class="lg-line lg-' + l.level + '">[' + l.at + '] ' + l.level.padEnd(5) + ' ' + esc(l.text) + '</div>'
+  ).join('');
+  if (state.logOpen) body.scrollTop = body.scrollHeight;
+  $('logStrip').classList.toggle('open', state.logOpen);
+  $('logToggleText').textContent = state.logOpen ? '收起 ↓' : '展开 ↑';
+}
+
+/* ---------- 报文存储与统计 ---------- */
+function pushMessage(tpl, at){
+  const parsed = parseRaw(tpl.raw);
+  const msg = Object.assign({ seq: state.nextSeq++, received: at || new Date(), peer: tpl.peer, raw: tpl.raw }, parsed);
+  state.messages.push(msg);
+  const max = parseInt(state.cfg.maxEvents, 10) || 1000;
+  if (state.messages.length > max) state.messages.splice(0, state.messages.length - max);
+  return msg;
+}
+function computeStats(){
+  let parsed = 0, failed = 0, worst = 9;
+  const groups = { err:0, warn:0, info:0, debug:0, unp:0 };
+  for (const m of state.messages){
+    if (m.parsed){
+      parsed++;
+      if (m.severity < worst) worst = m.severity;
+      const g = sevMeta(m).group;
+      groups[g]++;
+    } else {
+      failed++;
+      groups.unp++;
+    }
+  }
+  return { total: state.messages.length, parsed, failed, groups, worst };
+}
+function currentRate(){
+  const cut = Date.now() - 3000;
+  state.arrivals = state.arrivals.filter(t => t >= cut);
+  return (state.arrivals.length / 3);
+}
+
+/* ---------- 渲染：左栏端点读数 ---------- */
+function updateDerived(){
+  const c = state.cfg;
+  const err = cfgError();
+  const box = $('endpointBox');
+  box.classList.toggle('running', state.running);
+  box.classList.toggle('invalid', !!err);
+  if (err){
+    $('epAddr').textContent = '— 配置有误 —';
+    $('epAddr').classList.add('err');
+    $('epMeta').textContent = err;
+  } else {
+    $('epAddr').textContent = c.host.trim() + ':' + c.port.trim();
+    $('epAddr').classList.remove('err');
+    $('epMeta').textContent = c.transport.toUpperCase() + ' · 内存保留 ' + c.maxEvents + ' 条';
+  }
+  $('epStateText').textContent = state.running ? 'LISTENING 监听中' : 'STANDBY 待机';
+  $('epFootL').textContent = state.running ? ('运行中 · 已接收 ' + state.messages.length + ' 条') : '未监听';
+  $('epFootR').textContent = c.host.trim() === '127.0.0.1' ? '127.0.0.1 = 仅本机回环' : '0.0.0.0 = 接收所有网卡';
+  $('howtoPort').textContent = err ? '—' : (c.port.trim() || '—');
+  $('howtoPort2').textContent = err ? '—' : (c.port.trim() || '—');
+
+  // 配置名称 / 地址 / 端口 / 保留条数 → 快捷 chips 高亮
+  document.querySelectorAll('#hostChips .qchip').forEach(b => b.classList.toggle('on', b.dataset.host === c.host.trim()));
+  document.querySelectorAll('#portChips .qchip').forEach(b => b.classList.toggle('on', b.dataset.port === c.port.trim()));
+  document.querySelectorAll('#maxChips .qchip').forEach(b => b.classList.toggle('on', b.dataset.max === c.maxEvents.trim()));
+  document.querySelectorAll('#transportSeg button').forEach(b => b.classList.toggle('active', b.dataset.transport === c.transport));
+
+  // 输入校验样式 + 按钮状态
+  $('cfgPort').classList.toggle('invalid', !validPort(c.port));
+  $('cfgMax').classList.toggle('invalid', !validMax(c.maxEvents));
+  $('cfgHost').classList.toggle('invalid', !c.host.trim());
+  $('btnStart').disabled = state.running || !!err;
+  $('btnStart').textContent = state.running ? '监听中…' : '启动监听';
+  $('btnStop').disabled = !state.running;
+
+  const hint = $('footHint');
+  hint.classList.toggle('err', !!err);
+  if (err) hint.textContent = err;
+  else if (state.running) hint.textContent = '正在监听 ' + c.host.trim() + ':' + c.port.trim() + ' / ' + c.transport.toUpperCase() + ' · 已接收 ' + state.messages.length + ' 条';
+  else hint.textContent = '当前未监听；点击「启动监听」开始接收（目标指向 ' + c.host.trim() + ':' + c.port.trim() + '）';
+
+  // 保存状态徽标
+  const el = $('saveState');
+  el.classList.remove('dirty', 'new');
+  if (!state.baseline){
+    el.classList.add('new');
+    $('saveStateText').textContent = '未保存';
+  } else if (sameCfg(state.cfg, state.baseline)){
+    $('saveStateText').textContent = '已保存';
+  } else {
+    el.classList.add('dirty');
+    $('saveStateText').textContent = '待保存';
+  }
+  $('statCap').textContent = c.maxEvents || '—';
+}
+function sameCfg(a, b){
+  return a.name === b.name && a.host === b.host && a.port === b.port && a.transport === b.transport && a.maxEvents === b.maxEvents;
+}
+function syncInputs(){
+  $('cfgName').value = state.cfg.name;
+  $('cfgHost').value = state.cfg.host;
+  $('cfgPort').value = state.cfg.port;
+  $('cfgMax').value = state.cfg.maxEvents;
+}
+
+/* ---------- 渲染：读数屏 + 级别分布 ---------- */
+function renderTelemetry(){
+  const st = computeStats();
+  $('statTotal').textContent = String(st.total);
+  $('statParsed').textContent = String(st.parsed);
+  $('statFailed').textContent = String(st.failed);
+  $('statRate').textContent = state.running ? String(Math.round(currentRate())) : '0';
+  $('hdMeta').textContent = st.total + ' 条 · ' + (state.running ? 'LISTENING' : 'STANDBY');
+  if (state.running && state.startedAt){
+    $('statUptime').textContent = fmtUptime(Date.now() - state.startedAt.getTime());
+    $('statStart').textContent = fmtHMS(state.startedAt);
+  } else {
+    $('statUptime').textContent = '00:00:00';
+    $('statStart').textContent = '—';
+  }
+  // 分布条
+  const colors = { err:'#D13B2B', warn:'#D9822B', info:'#2E9E6B', debug:'#9AA0A6', unp:'#C9A227' };
+  const names = { err:'err 及以上', warn:'warning', info:'info / notice', debug:'debug', unp:'未解析' };
+  const bar = $('distBar');
+  const legend = $('distLegend');
+  if (!st.total){
+    bar.innerHTML = '';
+    legend.innerHTML = '<span style="color:var(--ink-3)">暂无报文 · 启动监听后自动统计</span>';
+    $('distMeta').textContent = '等待报文';
+  } else {
+    let segs = '';
+    let lgs = '';
+    for (const k of ['err','warn','info','debug','unp']){
+      const n = st.groups[k];
+      if (!n) continue;
+      segs += '<div class="dist-seg" style="width:' + (n / st.total * 100).toFixed(1) + '%;background:' + colors[k] + '"></div>';
+      lgs += '<span class="lg"><i class="sw" style="background:' + colors[k] + '"></i>' + names[k] + ' <b>' + n + '</b></span>';
+    }
+    bar.innerHTML = segs;
+    legend.innerHTML = lgs;
+    $('distMeta').textContent = '共 ' + st.total + ' 条 · 最严重 ' + (st.worst <= 7 ? SEV[st.worst] : '—');
+  }
+  // 筛选 chips 计数
+  let high = 0, warn = 0, info = 0, debug = 0, unp = 0;
+  for (const m of state.messages){
+    if (!m.parsed){ unp++; continue; }
+    if (m.severity <= 3) high++;
+    else if (m.severity === 4) warn++;
+    else if (m.severity === 7) debug++;
+    else info++;
+  }
+  $('cntAll').textContent = String(state.messages.length);
+  $('cntHigh').textContent = String(high);
+  $('cntWarn').textContent = String(warn);
+  $('cntInfo').textContent = String(info);
+  $('cntDebug').textContent = String(debug);
+  $('cntUnp').textContent = String(unp);
+}
+
+/* ---------- 渲染：报文列表 ---------- */
+function filteredMessages(){
+  const q = state.search.trim().toLowerCase();
+  return state.messages.filter(m => {
+    const g = sevMeta(m).group;
+    if (state.filterSev === 'high' && g !== 'err') return false;
+    if (['warn','info','debug','unparsed'].includes(state.filterSev)){
+      if (state.filterSev === 'unparsed'){ if (m.parsed) return false; }
+      else if (m.parsed && g !== state.filterSev) return false;
+      else if (!m.parsed) return false;
+    }
+    if (q){
+      const hay = (m.raw + ' ' + m.peer + ' ' + (m.host||'') + ' ' + (m.tag||'') + ' ' + (m.content||'')).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+function renderTable(){
+  const box = $('msgRows');
+  if (!state.messages.length){
+    box.innerHTML = '<div class="empty-state"><b>等待报文…</b>启动监听后，发送端发来的 syslog 会实时出现在这里。<br>可以配合「Syslog 发送」把目标指向本机 <span class="mono">127.0.0.1:1514</span> 发一条试试。</div>';
+    return;
+  }
+  const list = filteredMessages();
+  if (!list.length){
+    box.innerHTML = '<div class="no-match">没有符合当前筛选条件的报文</div>';
+    return;
+  }
+  const view = list.slice(-300);
+  box.innerHTML = view.map(m => {
+    const s = sevMeta(m);
+    const sel = state.selected === m.seq ? ' sel' : '';
+    const unp = m.parsed ? '' : ' unp';
+    const content = m.parsed ? (m.content || '(空正文)') : m.raw;
+    return '<div class="mrow' + sel + unp + '" data-seq="' + m.seq + '">' +
+      '<span class="m-seq">#' + m.seq + '</span>' +
+      '<span class="m-time">' + fmtTime(m.received) + '</span>' +
+      '<span class="m-peer">' + esc(m.peer) + '</span>' +
+      '<span class="m-host">' + (m.parsed && m.host ? esc(m.host) : '—') + '</span>' +
+      '<span><span class="sev ' + s.cls + '">' + esc(s.label) + '</span></span>' +
+      '<span class="m-tag">' + esc(tagWithPid(m)) + '</span>' +
+      '<span class="m-content">' + esc(content) + '</span>' +
+      '</div>';
+  }).join('');
+  if (state.autoScroll && state.follow) box.scrollTop = box.scrollHeight;
+}
+
+/* ---------- 渲染：选中报文详情 ---------- */
+function renderDetail(){
+  const box = $('detailBox');
+  const m = state.messages.find(x => x.seq === state.selected);
+  if (!m){
+    box.className = 'detail-box empty';
+    box.innerHTML = state.messages.length
+      ? '点选上方任意一条报文，查看字段解析与已接收原文'
+      : '收到报文后，这里会显示字段解析与原始内容';
+    return;
+  }
+  box.className = 'detail-box';
+  const s = sevMeta(m);
+  const fmtLabel = m.parsed ? m.fmt : '未解析';
+  let structHTML = '';
+  let metaHTML = '';
+  if (m.parsed){
+    const tok = (cls, k, t) => '<span class="tok ' + cls + '"><span class="k">' + k + '</span>' + esc(t) + '</span>';
+    const parts = [];
+    parts.push(tok('t-pri','PRI','<' + m.pri + '>'));
+    if (m.fmt === 'RFC 5424'){
+      parts.push(tok('t-ver','VER','1'));
+      parts.push(tok('t-ts','TS', m.ts));
+      parts.push(tok('t-host','HOST', m.host));
+      parts.push(tok('t-app','APP', m.tag));
+      parts.push(tok('t-mid','PID', m.procid));
+      parts.push(tok('t-mid','MSGID', m.msgid));
+      parts.push(tok('t-mid','SD', m.sd));
+      parts.push(tok('t-msg','MSG', truncate(m.content || '—', 140)));
+    } else {
+      parts.push(tok('t-ts','TS', m.ts));
+      parts.push(tok('t-host','HOST', m.host));
+      parts.push(tok('t-app','TAG', m.tag + (m.procid ? '[' + m.procid + ']' : '')));
+      parts.push(tok('t-msg','MSG', truncate(m.content || '—', 140)));
+    }
+    structHTML = '<div class="struct">' + parts.join('<span class="sep">·</span>') + '</div>';
+    const items = [];
+    items.push('<span>PRI<b>' + m.pri + ' (' + (FAC[m.facility] || m.facility) + ' / ' + (SEV[m.severity] || m.severity) + ')</b></span>');
+    items.push('<span>HOST<b>' + esc(m.host || '—') + '</b></span>');
+    items.push('<span>TAG<b>' + esc(m.tag || '—') + '</b></span>');
+    if (m.procid) items.push('<span>PID<b>' + esc(m.procid) + '</b></span>');
+    if (m.msgid && m.msgid !== '-') items.push('<span>MSGID<b>' + esc(m.msgid) + '</b></span>');
+    if (m.ts) items.push('<span>时间<b>' + esc(truncate(m.ts, 32)) + '</b></span>');
+    metaHTML = '<div class="meta-inline">' + items.join('<i>|</i>') + '</div>';
+  } else {
+    structHTML = '<div class="unp-note">未能解析为标准 Syslog 头（缺少 &lt;PRI&gt; 或格式不符），保留原文供核对。</div>';
+  }
+  box.innerHTML =
+    '<div class="detail-hd">' +
+      '<span class="seq-badge">#' + m.seq + '</span>' +
+      '<span class="fmt-pill' + (m.parsed ? '' : ' raw') + '">' + fmtLabel + '</span>' +
+      (m.parsed ? '<span class="sev ' + s.cls + '">' + esc(s.label) + '</span>' : '') +
+      '<span class="detail-meta">对端 ' + esc(m.peer) + ' · 接收 ' + fmtTime(m.received) + ' · ' + byteLen(m.raw) + ' 字节</span>' +
+      '<span class="sp"></span>' +
+      '<button class="btn sm" type="button" id="btnCopyRaw">复制原文</button>' +
+    '</div>' +
+    structHTML + metaHTML +
+    '<div class="raw-box' + (m.parsed ? '' : ' unp') + '"><span class="raw-cap">RAW · 已接收原文 · ' + byteLen(m.raw) + ' 字节</span>' + esc(m.raw) + '</div>';
+  $('btnCopyRaw').addEventListener('click', () => {
+    if (navigator.clipboard) navigator.clipboard.writeText(m.raw).catch(()=>{});
+    toast('已复制 #' + m.seq + ' 原文（' + byteLen(m.raw) + ' 字节）');
+  });
+}
+
+/* ---------- 渲染：配置档列表 / 顶栏 ---------- */
+function renderQuickSelect(){
+  const cur = state.cfg.name;
+  $('profileQuickSelect').innerHTML = PROFILES.map(p =>
+    '<option value="' + esc(p.name) + '"' + (p.name === cur ? ' selected' : '') + '>' + esc(p.name) + ' · ' + esc(p.host + ':' + p.port + '/' + p.transport) + '</option>'
+  ).join('') || '<option value="">（暂无配置档）</option>';
+  $('topProfCount').textContent = String(PROFILES.length);
+}
+function renderProfiles(){
+  const q = state.profSearch.trim().toLowerCase();
+  const list = PROFILES.filter(p => !q || p.name.toLowerCase().includes(q) || (p.host + ':' + p.port).includes(q));
+  $('profCount').textContent = PROFILES.length + ' 个';
+  const body = $('profTbody');
+  if (!list.length){
+    body.innerHTML = '<tr><td class="prof-empty" colspan="6">' + (PROFILES.length ? '没有符合过滤条件的配置档' : '暂无配置档；点击右上角「新建配置」填写并保存') + '</td></tr>';
+    return;
+  }
+  body.innerHTML = list.map(p => {
+    const live = state.running && p.name === state.cfg.name;
+    return '<tr data-prof="' + esc(p.name) + '" style="cursor:pointer">' +
+      '<td><div class="prof-name">' + esc(p.name) + '</div><div class="prof-sub">' + esc(p.host + ':' + p.port) + ' · ' + esc(p.transport) + '</div></td>' +
+      '<td class="mono" style="font-size:12px">' + esc(p.host + ':' + p.port) + '</td>' +
+      '<td><span class="meta-tag">' + esc(p.transport.toUpperCase()) + '</span></td>' +
+      '<td class="mono" style="font-size:12px">' + esc(p.maxEvents) + ' 条</td>' +
+      '<td><span class="status-pill' + (live ? ' live' : '') + '"><i class="led"></i>' + (live ? '监听中' : '待机') + '</span></td>' +
+      '<td><div class="row-actions">' +
+        (live
+          ? '<button class="btn sm danger-text" type="button" data-pact="stop" data-name="' + esc(p.name) + '">停止</button>'
+          : '<button class="btn sm primary" type="button" data-pact="start" data-name="' + esc(p.name) + '">启动</button>') +
+        '<button class="btn sm danger-text" type="button" data-pact="del" data-name="' + esc(p.name) + '">删除</button>' +
+      '</div></td>' +
+    '</tr>';
+  }).join('');
+}
+function switchView(v){
+  state.view = v;
+  $('viewConsole').hidden = v !== 'console';
+  $('viewProfiles').hidden = v !== 'profiles';
+  document.querySelectorAll('[data-view-btn]').forEach(b => b.classList.toggle('active', b.dataset.viewBtn === v));
+  $('railRx').classList.toggle('active', v === 'console');
+  $('railPrf').classList.toggle('active', v === 'profiles');
+  if (v === 'profiles') renderProfiles();
+}
+
+/* ---------- 配置档 / 监听动作 ---------- */
+function loadProfile(name, alsoStart){
+  const p = PROFILES.find(x => x.name === name);
+  if (!p) return;
+  state.cfg = { ...p };
+  state.baseline = { ...p };
+  syncInputs();
+  switchView('console');
+  updateDerived();
+  renderQuickSelect();
+  addLog('info', '已载入配置档「' + p.name + '」：' + p.host + ':' + p.port + '/' + p.transport + ' 内存保留 ' + p.maxEvents + ' 条');
+  if (alsoStart) startListening();
+}
+
+function startListening(){
+  const err = cfgError();
+  if (err){
+    addLog('error', '配置错误: ' + err);
+    toast(err, false);
+    updateDerived();
+    return;
+  }
+  if (state.running){ toast('已在监听中'); return; }
+  state.running = true;
+  state.startedAt = new Date();
+  state.arrivals = [];
+  state.follow = true;
+  const c = state.cfg;
+  addLog('info', '配置：监听 ' + c.host.trim() + ':' + c.port.trim() + '/' + c.transport + ' 内存保留 ' + c.maxEvents + ' 条');
+  addLog('ok', 'Syslog 接收已启动：' + c.host.trim() + ':' + c.port.trim() + '/' + c.transport);
+  toast('已开始监听 ' + c.host.trim() + ':' + c.port.trim() + ' / ' + c.transport.toUpperCase());
+  renderAll();
+}
+
+function stopListening(){
+  if (!state.running){ toast('当前未在监听'); return; }
+  state.running = false;
+  addLog('warn', '已请求停止 Syslog 接收');
+  addLog('warn', 'Syslog 接收已停止（共接收 ' + state.messages.length + ' 条）');
+  toast('Syslog 接收已停止（共接收 ' + state.messages.length + ' 条）');
+  renderAll();
+}
+
+function clearReceived(){
+  state.messages = [];
+  state.arrivals = [];
+  state.nextSeq = 1;
+  state.selected = null;
+  state.follow = true;
+  addLog('info', '已清空已接收报文与统计（监听保持不变）');
+  toast('已清空已接收报文');
+  renderAll();
+}
+
+function saveProfile(){
+  const err = cfgError();
+  if (err){
+    addLog('error', '配置错误: ' + err);
+    toast(err, false);
+    return;
+  }
+  const cfg = {
+    name: state.cfg.name.trim(), host: state.cfg.host.trim(),
+    port: state.cfg.port.trim(), transport: state.cfg.transport, maxEvents: state.cfg.maxEvents.trim(),
+  };
+  const i = PROFILES.findIndex(p => p.name === cfg.name);
+  if (i >= 0) PROFILES[i] = cfg; else PROFILES.push(cfg);
+  state.cfg = { ...cfg };
+  state.baseline = { ...cfg };
+  syncInputs();
+  addLog('ok', '已保存配置档「' + cfg.name + '」：' + cfg.host + ':' + cfg.port + '/' + cfg.transport + ' 内存保留 ' + cfg.maxEvents + ' 条');
+  toast('已保存配置档「' + cfg.name + '」');
+  renderQuickSelect();
+  renderProfiles();
+  renderAll();
+  updateDerived();
+}
+
+function deleteProfile(name){
+  const nm = name || state.cfg.name.trim();
+  const i = PROFILES.findIndex(p => p.name === nm);
+  if (i < 0){ toast('配置档「' + nm + '」尚未保存', false); return; }
+  PROFILES.splice(i, 1);
+  if (state.baseline && state.baseline.name === nm) state.baseline = null;
+  addLog('warn', '已删除配置档「' + nm + '」');
+  toast('已删除配置档「' + nm + '」');
+  renderQuickSelect();
+  renderProfiles();
+  updateDerived();
+}
+
+function newProfile(){
+  state.cfg = { name:'', host:'0.0.0.0', port:'1514', transport:'udp', maxEvents:'1000' };
+  state.baseline = null;
+  syncInputs();
+  switchView('console');
+  updateDerived();
+  renderQuickSelect();
+  $('cfgName').focus();
+}
+
+/* ---------- 导出 ---------- */
+function csvCell(v){
+  const s = String(v == null ? '' : v);
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function download(name, content, mime){
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1200);
+}
+function exportData(kind){
+  if (!state.messages.length){ toast('暂无可导出的报文', false); return; }
+  const stamp = fmtStamp(new Date());
+  let content, name, mime;
+  if (kind === 'csv'){
+    const head = ['seq','received','peer','host','facility','severity','tag','content','raw'];
+    const lines = [head.join(',')].concat(state.messages.map(m => [
+      m.seq, m.received.toISOString(), m.peer,
+      m.host, m.parsed ? (FAC[m.facility] || m.facility) : '',
+      m.parsed ? (SEV[m.severity] || m.severity) : '',
+      m.parsed ? tagWithPid(m) : '', m.content, m.raw,
+    ].map(csvCell).join(',')));
+    content = '\uFEFF' + lines.join('\r\n');
+    name = 'syslog-recv-' + stamp + '.csv';
+    mime = 'text/csv;charset=utf-8';
+  } else {
+    const arr = state.messages.map(m => ({
+      seq: m.seq, received: m.received.toISOString(), peer: m.peer, parsed: m.parsed, format: m.fmt,
+      host: m.host, facility: m.parsed ? (FAC[m.facility] || m.facility) : null,
+      severity: m.parsed ? (SEV[m.severity] || m.severity) : null, tag: m.parsed ? tagWithPid(m) : '',
+      content: m.content, raw: m.raw,
+    }));
+    content = JSON.stringify(arr, null, 2);
+    name = 'syslog-recv-' + stamp + '.json';
+    mime = 'application/json';
+  }
+  download(name, content, mime);
+  addLog('ok', '已导出 ' + state.messages.length + ' 条报文 → ' + name);
+  toast('已导出 ' + state.messages.length + ' 条 → ' + name);
+}
+
+/* ---------- 全局渲染 ---------- */
+function renderAll(){
+  updateDerived();
+  renderTelemetry();
+  renderTable();
+  renderDetail();
+  renderProfiles();
+  renderQuickSelect();
+}
+
+/* ---------- 事件绑定 ---------- */
+function bindInput(id, key){
+  $(id).addEventListener('input', e => {
+    state.cfg[key] = e.target.value;
+    updateDerived();
+  });
+}
+bindInput('cfgName', 'name');
+bindInput('cfgHost', 'host');
+bindInput('cfgPort', 'port');
+bindInput('cfgMax', 'maxEvents');
+
+$('hostChips').addEventListener('click', e => {
+  const b = e.target.closest('[data-host]'); if (!b) return;
+  state.cfg.host = b.dataset.host; $('cfgHost').value = state.cfg.host; updateDerived();
+});
+$('portChips').addEventListener('click', e => {
+  const b = e.target.closest('[data-port]'); if (!b) return;
+  state.cfg.port = b.dataset.port; $('cfgPort').value = state.cfg.port; updateDerived();
+});
+$('maxChips').addEventListener('click', e => {
+  const b = e.target.closest('[data-max]'); if (!b) return;
+  state.cfg.maxEvents = b.dataset.max; $('cfgMax').value = state.cfg.maxEvents; updateDerived();
+});
+$('transportSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-transport]'); if (!b) return;
+  state.cfg.transport = b.dataset.transport; updateDerived();
+});
+
+// 报文列表：选中
+$('msgRows').addEventListener('click', e => {
+  const row = e.target.closest('.mrow'); if (!row) return;
+  const seq = +row.dataset.seq;
+  state.selected = seq;
+  state.follow = false;
+  $('msgRows').querySelectorAll('.mrow.sel').forEach(r => r.classList.remove('sel'));
+  row.classList.add('sel');
+  renderDetail();
+});
+
+// 筛选
+$('searchInput').addEventListener('input', e => { state.search = e.target.value; renderTable(); });
+$('sevChips').addEventListener('click', e => {
+  const b = e.target.closest('.sevchip'); if (!b) return;
+  state.filterSev = b.dataset.sev;
+  document.querySelectorAll('#sevChips .sevchip').forEach(x => x.classList.toggle('active', x === b));
+  renderTable();
+});
+$('autoScrollSw').addEventListener('click', () => {
+  state.autoScroll = !state.autoScroll;
+  $('autoScrollSw').classList.toggle('on', state.autoScroll);
+  if (!state.autoScroll) state.follow = false;
+  else { state.follow = true; renderTable(); }
+  toast(state.autoScroll ? '已开启自动滚屏，跟随最新报文' : '已暂停自动滚屏，可自由查看历史报文');
+});
+
+// 底部动作
+$('btnStart').addEventListener('click', startListening);
+$('btnStop').addEventListener('click', stopListening);
+$('btnClear').addEventListener('click', clearReceived);
+$('btnCsv').addEventListener('click', () => exportData('csv'));
+$('btnJson').addEventListener('click', () => exportData('json'));
+$('btnSave').addEventListener('click', saveProfile);
+$('btnDel').addEventListener('click', () => deleteProfile());
+$('btnLog').addEventListener('click', () => { state.logOpen = !state.logOpen; renderLogs(); });
+
+// 日志条
+$('logBar').addEventListener('click', e => {
+  if (e.target.closest('[data-log-act]')) return;
+  state.logOpen = !state.logOpen;
+  renderLogs();
+});
+$('logBar').addEventListener('click', e => {
+  const b = e.target.closest('[data-log-act]'); if (!b) return;
+  e.stopPropagation();
+  const act = b.dataset.logAct;
+  if (act === 'copy'){
+    const txt = state.logs.map(l => '[' + l.at + '] ' + l.level + ' ' + l.text).join('\n');
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(()=>{});
+    toast('已复制 ' + state.logs.length + ' 行日志');
+  } else if (act === 'export'){
+    if (!state.logs.length){ toast('暂无日志可导出', false); return; }
+    const name = 'syslog-recv-log-' + fmtStamp(new Date()) + '.txt';
+    download(name, state.logs.map(l => '[' + l.at + '] ' + l.level + ' ' + l.text).join('\n'), 'text/plain;charset=utf-8');
+    toast('已导出日志 → ' + name);
+  } else if (act === 'clear'){
+    state.logs = [];
+    renderLogs();
+    toast('已清空日志');
+  }
+});
+
+// 顶栏视图切换 / 配置档快捷选择
+document.querySelectorAll('[data-view-btn]').forEach(b => {
+  b.addEventListener('click', () => switchView(b.dataset.viewBtn));
+});
+$('profileQuickSelect').addEventListener('change', e => loadProfile(e.target.value, false));
+$('profSearch').addEventListener('input', e => { state.profSearch = e.target.value; renderProfiles(); });
+$('btnNewProfile').addEventListener('click', newProfile);
+
+// 配置档列表动作（按钮优先于行点击）
+$('profTbody').addEventListener('click', e => {
+  const btn = e.target.closest('[data-pact]');
+  if (btn){
+    e.stopPropagation();
+    const name = btn.dataset.name;
+    if (btn.dataset.pact === 'start') loadProfile(name, true);
+    else if (btn.dataset.pact === 'stop') stopListening();
+    else if (btn.dataset.pact === 'del') deleteProfile(name);
+    return;
+  }
+  const tr = e.target.closest('tr[data-prof]');
+  if (tr) loadProfile(tr.dataset.prof, false);
+});
+
+// 主题切换
+$('themeToggleBtn').addEventListener('click', () => {
+  state.theme = state.theme === 'paper' ? 'rack' : 'paper';
+  $('appRoot').dataset.theme = state.theme;
+  $('themeBtnText').textContent = state.theme === 'paper' ? '暗' : '亮';
+});
+
+/* ---------- 实时模拟：启动已有现场报文，持续流入 ---------- */
+function seed(){
+  const now = Date.now();
+  const order = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]; // dns / blocked / sshd / unparsed / linkdown / systemd / kernel / orderd / fan / ha
+  order.forEach((ti, i) => {
+    const at = new Date(now - (order.length - i) * 1400);
+    const m = pushMessage(TEMPLATES[ti], at);
+    state.arrivals.push(at.getTime());
+    if (i === order.length - 1) state.selected = m.seq;
+  });
+}
+function boot(){
+  seed();
+  state.running = true;
+  state.startedAt = new Date(Date.now() - 14 * 1000);
+  state.follow = true;
+  // 打开页面时已在监听：补几条启动日志，贴合现场
+  const c = state.cfg;
+  addLog('info', '配置：监听 ' + c.host + ':' + c.port + '/' + c.transport + ' 内存保留 ' + c.maxEvents + ' 条');
+  addLog('ok', 'Syslog 接收已启动：' + c.host + ':' + c.port + '/' + c.transport);
+  addLog('info', '统计：总 ' + state.messages.length + '，可解析 ' + computeStats().parsed + '，未解析 ' + computeStats().failed);
+  renderAll();
+  updateDerived();
+  updateClock();
+}
+
+function updateClock(){
+  $('topClock').textContent = fmtHMS(new Date());
+}
+
+// 每秒：时钟 / 运行时长 / 速率衰减
+setInterval(() => {
+  updateClock();
+  if (state.view === 'console'){
+    renderTelemetry();
+    updateDerived();
+  }
+}, 1000);
+
+// 每 1250ms 流入 1 条新报文（仅监听中）
+setInterval(() => {
+  if (!state.running) return;
+  const tpl = TEMPLATES[state.tplIdx % TEMPLATES.length];
+  state.tplIdx++;
+  const m = pushMessage(tpl);
+  state.arrivals.push(Date.now());
+  addLog('info', '#' + m.seq + ' ' + m.peer + ' ' +
+    (m.parsed ? ((FAC[m.facility] || m.facility) + '/' + (SEV[m.severity] || m.severity)) : '未解析') + ': ' + m.raw);
+  if (state.follow || state.selected == null) state.selected = m.seq;
+  renderAll();
+}, 1250);
+
+boot();
+</script>
+</body>
+</html>

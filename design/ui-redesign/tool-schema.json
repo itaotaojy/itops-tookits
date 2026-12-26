@@ -1,0 +1,3008 @@
+[
+  {
+    "actionLabels": {},
+    "actionLong": {},
+    "actionPage": {},
+    "group": "parse",
+    "icon": "mib",
+    "id": "mib-parse",
+    "kind": "builtin",
+    "name": "MIB 解析",
+    "order": 1,
+    "pages": [
+      {
+        "id": "tasks",
+        "title": "解析任务",
+        "views": [
+          {
+            "form": {
+              "advancedTitle": "",
+              "buttons": [
+                {
+                  "actionId": "parse",
+                  "danger": false,
+                  "label": "开始解析",
+                  "primary": true
+                },
+                {
+                  "actionId": "cancel",
+                  "danger": true,
+                  "label": "取消当前解析",
+                  "primary": false
+                }
+              ],
+              "fields": [
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "source",
+                  "kind": "text",
+                  "label": "目录 / 文件路径",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "例如 mib-parser\\tmp\\all_mibs",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "true",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "no_http",
+                  "kind": "bool",
+                  "label": "禁止网络下载依赖（--no-http）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                }
+              ],
+              "note": "输入 MIB 文件目录（递归解析 *.mib / *.txt 等）或单个文件路径。Python 解释器在设置页配置。"
+            },
+            "id": "task-form",
+            "kind": "form",
+            "title": "发起解析"
+          },
+          {
+            "id": "profiles",
+            "kind": "profiles",
+            "profiles": {
+              "actions": [
+                {
+                  "actionId": "query",
+                  "danger": false,
+                  "label": "查看结果",
+                  "loadEntry": true,
+                  "primary": true
+                },
+                {
+                  "actionId": "delete_task",
+                  "danger": true,
+                  "label": "删除",
+                  "primary": false
+                }
+              ],
+              "empty": "（暂无解析任务；点击「新建任务」填写 MIB 路径并开始解析）",
+              "newLabel": "新建任务"
+            },
+            "title": "解析任务"
+          },
+          {
+            "id": "task-log",
+            "kind": "log",
+            "logTitle": "解析日志",
+            "title": "解析日志"
+          }
+        ]
+      },
+      {
+        "id": "results",
+        "title": "结果浏览",
+        "views": [
+          {
+            "form": {
+              "advancedTitle": "",
+              "buttons": [
+                {
+                  "actionId": "query",
+                  "danger": false,
+                  "label": "查询",
+                  "primary": true
+                },
+                {
+                  "actionId": "export_csv",
+                  "danger": false,
+                  "label": "导出 CSV",
+                  "primary": false
+                },
+                {
+                  "actionId": "export_json",
+                  "danger": false,
+                  "label": "导出 JSON",
+                  "primary": false
+                }
+              ],
+              "fields": [
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "task_id",
+                  "kind": "enum",
+                  "label": "解析任务",
+                  "options": [
+                    "1 · D:/mibs/huawei",
+                    "2 · D:/mibs/cisco",
+                    "3 · tests/mibs_sample"
+                  ],
+                  "optionsFn": "taskOptions",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "search",
+                  "kind": "text",
+                  "label": "搜索（名称 / OID / 模块）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "例如 ifType",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                }
+              ],
+              "note": ""
+            },
+            "id": "result-form",
+            "kind": "form",
+            "title": "查询条件"
+          },
+          {
+            "id": "result-table",
+            "kind": "table",
+            "table": {
+              "columns": [
+                {
+                  "align": "",
+                  "title": "对象名称",
+                  "width": 240
+                },
+                {
+                  "align": "",
+                  "title": "OID",
+                  "width": 220
+                },
+                {
+                  "align": "",
+                  "title": "数据类型",
+                  "width": 100
+                },
+                {
+                  "align": "",
+                  "title": "模块",
+                  "width": 110
+                },
+                {
+                  "align": "",
+                  "title": "描述",
+                  "width": 0
+                }
+              ],
+              "empty": "（先在上方选择任务并点击查询；或该任务没有匹配的 OID）",
+              "pageSize": 50,
+              "sourceDriven": true
+            },
+            "title": "OID 条目"
+          }
+        ]
+      },
+      {
+        "id": "tree",
+        "title": "OID 树",
+        "views": [
+          {
+            "form": {
+              "advancedTitle": "",
+              "buttons": [
+                {
+                  "actionId": "query",
+                  "danger": false,
+                  "label": "加载树",
+                  "primary": true
+                }
+              ],
+              "fields": [
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "task_id",
+                  "kind": "enum",
+                  "label": "解析任务",
+                  "options": [
+                    "1 · D:/mibs/huawei",
+                    "2 · D:/mibs/cisco",
+                    "3 · tests/mibs_sample"
+                  ],
+                  "optionsFn": "taskOptions",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                }
+              ],
+              "note": ""
+            },
+            "id": "tree-form",
+            "kind": "form",
+            "title": "选择任务"
+          },
+          {
+            "id": "oid-tree",
+            "kind": "tree",
+            "title": "OID 树",
+            "tree": {
+              "selectable": true,
+              "title": "OID 前缀树"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "actionLabels": {},
+    "actionLong": {},
+    "actionPage": {},
+    "group": "parse",
+    "icon": "syslog",
+    "id": "syslog-parse",
+    "kind": "builtin",
+    "name": "Syslog 解析",
+    "order": 2,
+    "pages": [
+      {
+        "id": "parse",
+        "title": "Syslog 解析",
+        "views": [
+          {
+            "id": "profiles",
+            "kind": "profiles",
+            "profiles": {
+              "actions": [
+                {
+                  "actionId": "query",
+                  "danger": false,
+                  "label": "查看结果",
+                  "loadEntry": true,
+                  "primary": true
+                },
+                {
+                  "actionId": "delete_run",
+                  "danger": true,
+                  "label": "删除",
+                  "primary": false
+                }
+              ],
+              "empty": "（暂无解析批次；点击「新建任务」填写日志路径并开始解析）",
+              "newLabel": "新建任务"
+            },
+            "title": "解析批次"
+          },
+          {
+            "form": {
+              "advancedTitle": "",
+              "buttons": [
+                {
+                  "actionId": "parse",
+                  "danger": false,
+                  "label": "开始解析",
+                  "primary": true
+                },
+                {
+                  "actionId": "cancel",
+                  "danger": true,
+                  "label": "取消",
+                  "primary": false
+                },
+                {
+                  "actionId": "query",
+                  "danger": false,
+                  "label": "查询",
+                  "primary": false
+                },
+                {
+                  "actionId": "export_csv",
+                  "danger": false,
+                  "label": "导出 CSV",
+                  "primary": false
+                },
+                {
+                  "actionId": "export_json",
+                  "danger": false,
+                  "label": "导出 JSON",
+                  "primary": false
+                }
+              ],
+              "fields": [
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "source",
+                  "kind": "text",
+                  "label": "日志文件 / 目录",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "D:\\logs\\syslog 或 D:\\logs\\mixed.log",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "解析完成后自动切到本次批次；「查询」按钮按此批次刷新表格",
+                  "inlineActions": [],
+                  "key": "run_id",
+                  "kind": "enum",
+                  "label": "查看批次（运行记录）",
+                  "options": [
+                    "#128 · 2026-12-24 09:42 · syslog-core.log",
+                    "#127 · 2026-12-24 08:15 · access.log",
+                    "#126 · 2026-12-23 22:10 · edge-fw.log"
+                  ],
+                  "optionsFn": "runOptions",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "全部",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "severity",
+                  "kind": "enum",
+                  "label": "严重度过滤",
+                  "options": [
+                    "全部",
+                    "0 · emerg",
+                    "1 · alert",
+                    "2 · crit",
+                    "3 · err",
+                    "4 · warning",
+                    "5 · notice",
+                    "6 · info",
+                    "7 · debug"
+                  ],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "search",
+                  "kind": "text",
+                  "label": "关键字（主机 / 标签 / 内容）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "例如 BGP 或 rt-01",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                }
+              ],
+              "note": "填写日志文件或目录（目录下 *.log / *.txt / 无扩展名文件），解析 RFC3164 与 RFC5424 格式，结果写入数据库后可在下方表格按运行批次分页查看。"
+            },
+            "id": "parse-form",
+            "kind": "form",
+            "title": "解析配置"
+          },
+          {
+            "id": "event-table",
+            "kind": "table",
+            "table": {
+              "columns": [
+                {
+                  "align": "",
+                  "title": "时间",
+                  "width": 170
+                },
+                {
+                  "align": "",
+                  "title": "主机",
+                  "width": 120
+                },
+                {
+                  "align": "",
+                  "title": "Facility",
+                  "width": 80
+                },
+                {
+                  "align": "",
+                  "title": "Severity",
+                  "width": 80
+                },
+                {
+                  "align": "",
+                  "title": "标签",
+                  "width": 90
+                },
+                {
+                  "align": "",
+                  "title": "内容",
+                  "width": 0
+                }
+              ],
+              "empty": "（暂无解析结果；在上方填写日志路径后点击「开始解析」）",
+              "pageSize": 50,
+              "sourceDriven": true
+            },
+            "title": "解析结果（syslog_events）"
+          },
+          {
+            "id": "parse-log",
+            "kind": "log",
+            "logTitle": "解析运行日志",
+            "title": "解析运行日志"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "actionLabels": {},
+    "actionLong": {},
+    "actionPage": {},
+    "group": "parse",
+    "icon": "syslog",
+    "id": "syslog-template",
+    "kind": "builtin",
+    "name": "Syslog 模板",
+    "order": 3,
+    "pages": [
+      {
+        "id": "template",
+        "title": "模板解析",
+        "views": [
+          {
+            "id": "tpl-profiles",
+            "kind": "profiles",
+            "profiles": {
+              "actions": [
+                {
+                  "actionId": "probe",
+                  "danger": false,
+                  "label": "预解析模板",
+                  "loadEntry": true,
+                  "primary": true
+                },
+                {
+                  "actionId": "test",
+                  "danger": false,
+                  "label": "解析验证",
+                  "loadEntry": true,
+                  "primary": false
+                },
+                {
+                  "actionId": "save",
+                  "danger": false,
+                  "label": "保存模板",
+                  "loadEntry": true,
+                  "primary": false
+                },
+                {
+                  "actionId": "delete_profile",
+                  "danger": true,
+                  "label": "删除",
+                  "primary": false
+                }
+              ],
+              "empty": "（暂无模板配置档；粘贴一条日志字符串后点击「预解析模板」）",
+              "newLabel": "新建模板"
+            },
+            "title": "模板配置档"
+          },
+          {
+            "form": {
+              "advancedTitle": "",
+              "buttons": [
+                {
+                  "actionId": "probe",
+                  "danger": false,
+                  "label": "预解析模板",
+                  "primary": true
+                },
+                {
+                  "actionId": "test",
+                  "danger": false,
+                  "label": "解析验证",
+                  "primary": false
+                },
+                {
+                  "actionId": "save",
+                  "danger": false,
+                  "label": "保存模板",
+                  "primary": false
+                },
+                {
+                  "actionId": "delete_profile",
+                  "danger": true,
+                  "label": "删除模板",
+                  "primary": false
+                }
+              ],
+              "fields": [
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "name",
+                  "kind": "text",
+                  "label": "模板名称",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "例如 路由器 BGP 日志",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "粘贴一条 syslog 报文；不读取文件。也可粘贴多行，每行一条样例。",
+                  "inlineActions": [],
+                  "key": "sample",
+                  "kind": "textarea",
+                  "label": "日志字符串",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "<190>Dec 22 10:00:01 rt-01 BGP: neighbor 10.0.0.2 went to Established",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "占位符 {name:type}；type：word/num/ip/host/date/time/ts/rest/sd；可选片段 [@...@]；字面花括号 {{ }}。",
+                  "inlineActions": [],
+                  "key": "template",
+                  "kind": "textarea",
+                  "label": "解析模板",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "<{pri:num}>{ts:ts} {host:host} {tag:word}[@[{pid:num}]@]: {msg:rest}",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                }
+              ],
+              "note": "在「日志字符串」里粘贴一条待解析的 syslog 报文（不读取文件）。「预解析模板」按其命中的标准格式（RFC3164 / RFC5424）自动生成初步模板，可在下方手动修改占位符；「解析验证」用当前模板回解析这条字符串，结果显示在下方表格。"
+            },
+            "id": "tpl-form",
+            "kind": "form",
+            "title": "模板编辑"
+          },
+          {
+            "id": "tpl-table",
+            "kind": "table",
+            "table": {
+              "columns": [
+                {
+                  "align": "",
+                  "title": "#",
+                  "width": 50
+                },
+                {
+                  "align": "",
+                  "title": "匹配",
+                  "width": 70
+                },
+                {
+                  "align": "",
+                  "title": "字段映射",
+                  "width": 320
+                },
+                {
+                  "align": "",
+                  "title": "原始报文",
+                  "width": 0
+                }
+              ],
+              "empty": "（暂无验证结果；粘贴日志字符串后点击「解析验证」）",
+              "pageSize": 50,
+              "sourceDriven": true
+            },
+            "title": "验证结果（逐行匹配）"
+          },
+          {
+            "id": "tpl-log",
+            "kind": "log",
+            "logTitle": "模板运行日志",
+            "title": "模板运行日志"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "actionLabels": {},
+    "actionLong": {},
+    "actionPage": {},
+    "group": "parse",
+    "icon": "ipmi",
+    "id": "ipmi-parse",
+    "kind": "builtin",
+    "name": "IPMI 解析",
+    "order": 3,
+    "pages": [
+      {
+        "id": "parse",
+        "title": "IPMI 解析",
+        "views": [
+          {
+            "id": "profiles",
+            "kind": "profiles",
+            "profiles": {
+              "actions": [
+                {
+                  "actionId": "query",
+                  "danger": false,
+                  "label": "查看结果",
+                  "loadEntry": true,
+                  "primary": true
+                },
+                {
+                  "actionId": "delete_run",
+                  "danger": true,
+                  "label": "删除",
+                  "primary": false
+                }
+              ],
+              "empty": "（暂无采集批次；点击「新建任务」填写采集参数并开始采集）",
+              "newLabel": "新建任务"
+            },
+            "title": "采集批次"
+          },
+          {
+            "form": {
+              "advancedTitle": "",
+              "buttons": [
+                {
+                  "actionId": "start",
+                  "danger": false,
+                  "label": "开始采集",
+                  "primary": true
+                },
+                {
+                  "actionId": "cancel",
+                  "danger": true,
+                  "label": "取消",
+                  "primary": false
+                },
+                {
+                  "actionId": "probe",
+                  "danger": false,
+                  "label": "连通性探测",
+                  "primary": false
+                },
+                {
+                  "actionId": "query",
+                  "danger": false,
+                  "label": "查询",
+                  "primary": false
+                },
+                {
+                  "actionId": "export_csv",
+                  "danger": false,
+                  "label": "导出 CSV",
+                  "primary": false
+                }
+              ],
+              "fields": [
+                {
+                  "advanced": false,
+                  "default": "local",
+                  "height": 0,
+                  "help": "",
+                  "hint": "local = 本机 KCS 通道；bmc = 通过 LAN 连接远端 BMC（-I lanplus）",
+                  "inlineActions": [],
+                  "key": "mode",
+                  "kind": "enum",
+                  "label": "采集模式",
+                  "options": [
+                    "local",
+                    "bmc"
+                  ],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "host",
+                  "kind": "text",
+                  "label": "BMC 地址（bmc 模式必填）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "10.0.0.5",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "user",
+                  "kind": "text",
+                  "label": "BMC 用户名",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "admin",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "通过环境变量 IPMI_PASSWORD + -E 传给 ipmitool，不出现在命令行",
+                  "inlineActions": [],
+                  "key": "password",
+                  "kind": "password",
+                  "label": "BMC 密码",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "填写后不执行 ipmitool，直接解析该目录下的 sensor_list.txt / sel_list.txt / sel_info.txt / fru_print.txt",
+                  "inlineActions": [],
+                  "key": "fake_output",
+                  "kind": "text",
+                  "label": "预录样例目录（测试钩子，可留空）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "tests\\ipmitool_samples",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "留空：环境变量 IPMITOOL_PATH → PATH",
+                  "inlineActions": [],
+                  "key": "ipmitool",
+                  "kind": "text",
+                  "label": "ipmitool 路径（可留空）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "run_id",
+                  "kind": "enum",
+                  "label": "查看批次（运行记录）",
+                  "options": [
+                    "#128 · 2026-12-24 09:42 · syslog-core.log",
+                    "#127 · 2026-12-24 08:15 · access.log",
+                    "#126 · 2026-12-23 22:10 · edge-fw.log"
+                  ],
+                  "optionsFn": "runOptions",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "全部",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "kind",
+                  "kind": "enum",
+                  "label": "记录类型过滤",
+                  "options": [
+                    "全部",
+                    "sensor",
+                    "sel",
+                    "selinfo",
+                    "fru"
+                  ],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "search",
+                  "kind": "text",
+                  "label": "关键字（名称 / 值）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "例如 Temp 或 Fan",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                }
+              ],
+              "note": "调用本机 ipmitool 采集 sensor list / sel list / sel info / fru print 四类输出并解析入库。无硬件环境可把「预录样例目录」填为 tests\\ipmitool_samples 走 --fake-output 测试钩子。"
+            },
+            "id": "parse-form",
+            "kind": "form",
+            "title": "采集配置（ipmitool）"
+          },
+          {
+            "id": "record-table",
+            "kind": "table",
+            "table": {
+              "columns": [
+                {
+                  "align": "",
+                  "title": "类型",
+                  "width": 80
+                },
+                {
+                  "align": "",
+                  "title": "名称",
+                  "width": 220
+                },
+                {
+                  "align": "",
+                  "title": "值",
+                  "width": 300
+                },
+                {
+                  "align": "",
+                  "title": "单位",
+                  "width": 90
+                },
+                {
+                  "align": "",
+                  "title": "状态",
+                  "width": 90
+                },
+                {
+                  "align": "",
+                  "title": "实体 / 序号",
+                  "width": 150
+                }
+              ],
+              "empty": "（暂无采集结果；在上方点击「开始采集」，无硬件时可填预录样例目录 tests\\ipmitool_samples）",
+              "pageSize": 50,
+              "sourceDriven": true
+            },
+            "title": "采集结果（ipmi_records）"
+          },
+          {
+            "id": "parse-log",
+            "kind": "log",
+            "logTitle": "采集运行日志",
+            "title": "采集运行日志"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "actionLabels": {},
+    "actionLong": {},
+    "actionPage": {},
+    "group": "mock",
+    "icon": "snmp",
+    "id": "snmp-mock",
+    "kind": "builtin",
+    "name": "SNMP Mock",
+    "order": 1,
+    "pages": [
+      {
+        "id": "console",
+        "title": "SNMP Mock",
+        "views": [
+          {
+            "form": {
+              "advancedTitle": "",
+              "buttons": [
+                {
+                  "actionId": "start",
+                  "danger": false,
+                  "label": "启动",
+                  "primary": true
+                },
+                {
+                  "actionId": "stop",
+                  "danger": true,
+                  "label": "停止",
+                  "primary": false
+                },
+                {
+                  "actionId": "save_profile",
+                  "danger": false,
+                  "label": "保存配置档",
+                  "primary": false
+                },
+                {
+                  "actionId": "delete_profile",
+                  "danger": false,
+                  "label": "删除配置档",
+                  "primary": false
+                },
+                {
+                  "actionId": "probe_get",
+                  "danger": false,
+                  "label": "测试 GET",
+                  "primary": false
+                },
+                {
+                  "actionId": "probe_getnext",
+                  "danger": false,
+                  "label": "测试 GETNEXT",
+                  "primary": false
+                },
+                {
+                  "actionId": "probe_bulk",
+                  "danger": false,
+                  "label": "测试 GETBULK",
+                  "primary": false
+                }
+              ],
+              "fields": [
+                {
+                  "advanced": false,
+                  "default": "default",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "name",
+                  "kind": "text",
+                  "label": "配置档名称",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "0.0.0.0",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "host",
+                  "kind": "text",
+                  "label": "监听地址",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "1161",
+                  "height": 0,
+                  "help": "",
+                  "hint": "161 端口需要管理员权限；建议 1161",
+                  "inlineActions": [],
+                  "key": "port",
+                  "kind": "text",
+                  "label": "监听端口",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "public",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "community",
+                  "kind": "text",
+                  "label": "团体字（v2c）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "task_id",
+                  "kind": "enum",
+                  "label": "关联解析任务",
+                  "options": [
+                    "1 · D:/mibs/huawei",
+                    "2 · D:/mibs/cisco",
+                    "3 · tests/mibs_sample"
+                  ],
+                  "optionsFn": "taskOptions",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "include_oids",
+                  "kind": "textarea",
+                  "label": "包含的 OID（每行一个，来自解析任务）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "1.3.6.1.2.1.1\n1.3.6.1.2.1.2.2.1.3",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "3",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "table_rows",
+                  "kind": "text",
+                  "label": "表列行数（table_rows）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "true",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "auto_system_group",
+                  "kind": "bool",
+                  "label": "自动补齐 system 组",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "objects",
+                  "kind": "textarea",
+                  "label": "手动对象（每行一条 JSON：name/oid/type/value）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "{\"name\":\"sysName.0\",\"oid\":\"1.3.6.1.2.1.1.5.0\",\"type\":\"str\",\"value\":\"mock-router\"}",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "1.3.6.1.2.1.1.1.0",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "probe_oid",
+                  "kind": "text",
+                  "label": "测试 OID",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "10",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "max_repetitions",
+                  "kind": "text",
+                  "label": "GETBULK max-repetitions",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                }
+              ],
+              "note": "启动时按当前表单值生成配置档文件传给 snmp_mock.py；「保存配置档」可持久化到数据库（与旧客户端 mock_profiles 表兼容）。"
+            },
+            "id": "mock-form",
+            "kind": "form",
+            "title": "Mock 配置"
+          },
+          {
+            "id": "profiles",
+            "kind": "profiles",
+            "profiles": {
+              "actions": [
+                {
+                  "actionId": "start",
+                  "danger": false,
+                  "label": "启动",
+                  "loadEntry": true,
+                  "primary": true
+                },
+                {
+                  "actionId": "probe_get",
+                  "danger": false,
+                  "label": "测试 GET",
+                  "loadEntry": true,
+                  "primary": false
+                },
+                {
+                  "actionId": "stop",
+                  "danger": false,
+                  "label": "停止",
+                  "primary": false
+                },
+                {
+                  "actionId": "delete_profile",
+                  "danger": true,
+                  "label": "删除",
+                  "primary": false
+                }
+              ],
+              "empty": "（暂无配置档；点击「新建配置」填写并保存）",
+              "newLabel": "新建配置"
+            },
+            "title": "配置档"
+          },
+          {
+            "id": "mock-log",
+            "kind": "log",
+            "logTitle": "运行 / 请求日志",
+            "title": "运行 / 请求日志"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "actionLabels": {},
+    "actionLong": {},
+    "actionPage": {},
+    "group": "mock",
+    "icon": "send",
+    "id": "syslog-send",
+    "kind": "builtin",
+    "name": "Syslog 发送",
+    "order": 2,
+    "pages": [
+      {
+        "id": "console",
+        "title": "Syslog 发送",
+        "views": [
+          {
+            "form": {
+              "advancedTitle": "",
+              "buttons": [
+                {
+                  "actionId": "start",
+                  "danger": false,
+                  "label": "开始发送",
+                  "primary": true
+                },
+                {
+                  "actionId": "stop",
+                  "danger": true,
+                  "label": "停止",
+                  "primary": false
+                },
+                {
+                  "actionId": "save_profile",
+                  "danger": false,
+                  "label": "保存配置档",
+                  "primary": false
+                },
+                {
+                  "actionId": "delete_profile",
+                  "danger": true,
+                  "label": "删除配置档",
+                  "primary": false
+                },
+                {
+                  "actionId": "probe",
+                  "danger": false,
+                  "label": "自检",
+                  "primary": false
+                }
+              ],
+              "fields": [
+                {
+                  "advanced": false,
+                  "default": "default",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "name",
+                  "kind": "text",
+                  "label": "配置名称",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "例如：出口防火墙-DNS 回放",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "配置",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 78,
+                  "help": "",
+                  "hint": "自动识别 RFC3164/5424 头、主机、级别、进程号与正文 KV 字段；不会自动发送。",
+                  "inlineActions": [
+                    {
+                      "actionId": "import_sample",
+                      "danger": false,
+                      "label": "解析并填充",
+                      "primary": true
+                    }
+                  ],
+                  "key": "sample_raw",
+                  "kind": "textarea",
+                  "label": "用一条真实报文自动填充（可选）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "把设备导出的一整行 syslog 粘贴到这里，然后点击下方「解析并填充」",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "从现场报文开始",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "127.0.0.1",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "host",
+                  "kind": "text",
+                  "label": "目标地址",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "IP 或域名",
+                  "presets": [],
+                  "row": "target",
+                  "samples": {},
+                  "section": "发送目标",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "1514",
+                  "height": 0,
+                  "help": "",
+                  "hint": "建议 1514；514 为特权端口",
+                  "inlineActions": [],
+                  "key": "port",
+                  "kind": "text",
+                  "label": "端口",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "target",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 120
+                },
+                {
+                  "advanced": false,
+                  "default": "udp",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "transport",
+                  "kind": "enum",
+                  "label": "传输协议",
+                  "options": [
+                    "udp",
+                    "tcp",
+                    "tls"
+                  ],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "target",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 120
+                },
+                {
+                  "advanced": false,
+                  "default": "RFC 5424（推荐）",
+                  "height": 0,
+                  "help": "",
+                  "hint": "标准设备一般为 RFC5424 或 RFC3164；只发正文选 Raw；需要完全自定义头部选整行模板。",
+                  "inlineActions": [],
+                  "key": "format",
+                  "kind": "enum",
+                  "label": "报文格式",
+                  "options": [
+                    "RFC 5424（推荐）",
+                    "RFC 3164（传统格式）",
+                    "纯正文 Raw（无 syslog 头）",
+                    "自定义整行模板"
+                  ],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "报文格式与头部",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "23 · local7",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "facility",
+                  "kind": "enum",
+                  "label": "Facility",
+                  "options": [
+                    "0 · kern",
+                    "1 · user",
+                    "2 · mail",
+                    "3 · daemon",
+                    "4 · auth",
+                    "5 · syslog",
+                    "6 · lpr",
+                    "7 · news",
+                    "8 · uucp",
+                    "9 · cron",
+                    "10 · authpriv",
+                    "11 · ftp",
+                    "12 · ntp",
+                    "13 · audit",
+                    "14 · alert",
+                    "15 · clock",
+                    "16 · local0",
+                    "17 · local1",
+                    "18 · local2",
+                    "19 · local3",
+                    "20 · local4",
+                    "21 · local5",
+                    "22 · local6",
+                    "23 · local7"
+                  ],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "pri",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {
+                    "format": [
+                      "RFC 5424（推荐）",
+                      "RFC 3164（传统格式）",
+                      "自定义整行模板"
+                    ]
+                  },
+                  "width": 200
+                },
+                {
+                  "advanced": false,
+                  "default": "6 · info",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "severity",
+                  "kind": "enum",
+                  "label": "默认级别",
+                  "options": [
+                    "0 · emerg",
+                    "1 · alert",
+                    "2 · crit",
+                    "3 · err",
+                    "4 · warning",
+                    "5 · notice",
+                    "6 · info",
+                    "7 · debug"
+                  ],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "pri",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {
+                    "format": [
+                      "RFC 5424（推荐）",
+                      "RFC 3164（传统格式）",
+                      "自定义整行模板"
+                    ]
+                  },
+                  "width": 200
+                },
+                {
+                  "advanced": false,
+                  "default": "mock-router-01",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "hostname",
+                  "kind": "text",
+                  "label": "主机 HOSTNAME",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "ident",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {
+                    "format": [
+                      "RFC 5424（推荐）",
+                      "RFC 3164（传统格式）",
+                      "自定义整行模板"
+                    ]
+                  },
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "mockd",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "tag",
+                  "kind": "text",
+                  "label": "应用 TAG / APP-NAME",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "ident",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {
+                    "format": [
+                      "RFC 5424（推荐）",
+                      "RFC 3164（传统格式）",
+                      "自定义整行模板"
+                    ]
+                  },
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "-",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "procid",
+                  "kind": "text",
+                  "label": "PROCID",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "-",
+                  "presets": [],
+                  "row": "ident5424",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {
+                    "format": [
+                      "RFC 5424（推荐）",
+                      "自定义整行模板"
+                    ]
+                  },
+                  "width": 150
+                },
+                {
+                  "advanced": false,
+                  "default": "-",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "msgid",
+                  "kind": "text",
+                  "label": "MSGID",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "-",
+                  "presets": [],
+                  "row": "ident5424",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {
+                    "format": [
+                      "RFC 5424（推荐）",
+                      "自定义整行模板"
+                    ]
+                  },
+                  "width": 150
+                },
+                {
+                  "advanced": false,
+                  "default": "-",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "sd",
+                  "kind": "text",
+                  "label": "STRUCTURED-DATA",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "-",
+                  "presets": [],
+                  "row": "ident5424",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {
+                    "format": [
+                      "RFC 5424（推荐）",
+                      "自定义整行模板"
+                    ]
+                  },
+                  "width": 200
+                },
+                {
+                  "advanced": false,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "pid3164",
+                  "kind": "text",
+                  "label": "进程号 PID（显示为 TAG[pid]）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {
+                    "format": [
+                      "RFC 3164（传统格式）"
+                    ]
+                  },
+                  "width": 220
+                },
+                {
+                  "advanced": false,
+                  "default": "<{pri}>1 {ts} {hostname} {app} {procid} {msgid} {sd} {body}",
+                  "height": 64,
+                  "help": "",
+                  "hint": "可用占位：{pri} {ts} {ts3164} {hostname} {app} {procid} {pid} {msgid} {sd} {body}；正文变量仍可写在消息内容里。",
+                  "inlineActions": [],
+                  "key": "header_template",
+                  "kind": "textarea",
+                  "label": "整行模板",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {
+                    "format": [
+                      "自定义整行模板"
+                    ]
+                  },
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "interface {ifname} link down, port {port} | 3 | 1\nBGP neighbor {ip} went to {bgpstate} | 6 | 3",
+                  "height": 168,
+                  "help": "每行一条消息，发送时从多条中按权重随机选取；只写普通文本也可以。\n用 {变量} 插入动态值（如 {ip}、{ifname}），点击下方变量标签即可追加。\n行尾可追加「 | 级别 | 权重」：级别为 0–7，数字越小越严重；权重是该条被选中的相对概率。\n示例：interface {ifname} link down | 3 | 2\n不写级别时使用上方「默认级别」；权重省略时为 1。",
+                  "hint": "",
+                  "inlineActions": [
+                    {
+                      "actionId": "preview",
+                      "danger": false,
+                      "label": "预览报文",
+                      "primary": false
+                    }
+                  ],
+                  "key": "templates",
+                  "kind": "textarea",
+                  "label": "消息内容（每行一条，发送时随机选取）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "可直接写普通文本；也可点下方变量插入动态值",
+                  "presets": [
+                    {
+                      "label": "接口 Up/Down",
+                      "value": "interface {ifname} link down, line protocol down (port {port}) | 3\ninterface {ifname} link up, line protocol up (port {port}) | 6"
+                    },
+                    {
+                      "label": "BGP 邻居状态",
+                      "value": "BGP neighbor {ip} changed state to {bgpstate} | 4"
+                    },
+                    {
+                      "label": "登录认证失败",
+                      "value": "sshd: authentication failed for user admin from {ip_src} port {port_src} | 4"
+                    },
+                    {
+                      "label": "防火墙拒绝",
+                      "value": "%FW-4-DENY: {action} {zone_src}->{zone_dst} src={ip_src}:{port_src} dst={ip_dst}:{port} | 4"
+                    },
+                    {
+                      "label": "DNS 查询",
+                      "value": "dns query {domain} type {dns_type} from {ip_src} rcode={dns_rcode} | 6"
+                    },
+                    {
+                      "label": "设备心跳",
+                      "value": "device {hostname} seq={seq} health check ok at {ts} | 6"
+                    }
+                  ],
+                  "row": "",
+                  "samples": {
+                    "action": "deny",
+                    "bgpstate": "Established",
+                    "domain": "www.example.com",
+                    "hostname": "mock-router-01",
+                    "ifname": "Gi0/1",
+                    "ip": "203.0.113.9",
+                    "ip_dst": "203.0.113.9",
+                    "ip_src": "10.0.0.15",
+                    "port": "24",
+                    "port_src": "51820",
+                    "seq": "42",
+                    "session_id": "1048576",
+                    "ts": "2026-12-23T10:00:00",
+                    "zone_dst": "trust",
+                    "zone_src": "untrust"
+                  },
+                  "section": "消息内容",
+                  "varGroups": [
+                    {
+                      "label": "接口 / 设备",
+                      "tokens": [
+                        "{ifname}",
+                        "{port}",
+                        "{hostname}",
+                        "{seq}"
+                      ]
+                    },
+                    {
+                      "label": "网络 / 安全",
+                      "tokens": [
+                        "{ip}",
+                        "{ip_src}",
+                        "{ip_dst}",
+                        "{port_src}",
+                        "{action}",
+                        "{zone_src}",
+                        "{zone_dst}"
+                      ]
+                    },
+                    {
+                      "label": "服务 / 时间",
+                      "tokens": [
+                        "{bgpstate}",
+                        "{domain}",
+                        "{ts}",
+                        "{session_id}"
+                      ]
+                    }
+                  ],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "持续发送，直到手动停止",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "stop_mode",
+                  "kind": "enum",
+                  "label": "停止方式",
+                  "options": [
+                    "持续发送，直到手动停止",
+                    "按总条数停止",
+                    "按时长停止"
+                  ],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "发送节奏",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 260
+                },
+                {
+                  "advanced": false,
+                  "default": "20",
+                  "height": 0,
+                  "help": "",
+                  "hint": ">200 时发送事件自动聚合",
+                  "inlineActions": [],
+                  "key": "max_rate",
+                  "kind": "text",
+                  "label": "速率（条/秒）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "pace",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 150
+                },
+                {
+                  "advanced": false,
+                  "default": "100",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "max_count",
+                  "kind": "text",
+                  "label": "总条数",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "pace",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {
+                    "stop_mode": [
+                      "按总条数停止"
+                    ]
+                  },
+                  "width": 150
+                },
+                {
+                  "advanced": false,
+                  "default": "60",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "duration",
+                  "kind": "text",
+                  "label": "时长（秒）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "pace",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {
+                    "stop_mode": [
+                      "按时长停止"
+                    ]
+                  },
+                  "width": 150
+                },
+                {
+                  "advanced": true,
+                  "default": "使用发送时的当前时间",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "time_source",
+                  "kind": "enum",
+                  "label": "报文头时间来源",
+                  "options": [
+                    "使用发送时的当前时间",
+                    "按正文 time 字段回放",
+                    "使用固定起始时间"
+                  ],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "时间与编码",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": true,
+                  "default": "",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "fixed_time",
+                  "kind": "text",
+                  "label": "固定起始时间",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "2024-09-10T19:14:55+08:00",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {
+                    "time_source": [
+                      "使用固定起始时间"
+                    ]
+                  },
+                  "width": 220
+                },
+                {
+                  "advanced": true,
+                  "default": "false",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "bom",
+                  "kind": "bool",
+                  "label": "消息体前加 UTF-8 BOM（部分防火墙会带）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": true,
+                  "default": "10",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "preview_count",
+                  "kind": "text",
+                  "label": "预览生成条数（最多 100）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 160
+                },
+                {
+                  "advanced": true,
+                  "default": "0",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "chaos_truncate",
+                  "kind": "text",
+                  "label": "异常测试：随机截断比例（0-1）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "chaos",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 210
+                },
+                {
+                  "advanced": true,
+                  "default": "0",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "chaos_bad_pri",
+                  "kind": "text",
+                  "label": "非法 PRI 比例（0-1）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "chaos",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 180
+                },
+                {
+                  "advanced": true,
+                  "default": "0",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "chaos_non_standard",
+                  "kind": "text",
+                  "label": "非标准行比例（0-1）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "chaos",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 180
+                }
+              ],
+              "note": "粘贴一条现场报文可自动填充；确认目标地址与消息内容后即可发送。"
+            },
+            "id": "send-form",
+            "kind": "form",
+            "title": "发送配置"
+          },
+          {
+            "id": "profiles",
+            "kind": "profiles",
+            "profiles": {
+              "actions": [
+                {
+                  "actionId": "start",
+                  "danger": false,
+                  "label": "启动",
+                  "loadEntry": true,
+                  "primary": true
+                },
+                {
+                  "actionId": "probe",
+                  "danger": false,
+                  "label": "自检",
+                  "loadEntry": true,
+                  "primary": false
+                },
+                {
+                  "actionId": "stop",
+                  "danger": false,
+                  "label": "停止",
+                  "primary": false
+                },
+                {
+                  "actionId": "delete_profile",
+                  "danger": true,
+                  "label": "删除",
+                  "primary": false
+                }
+              ],
+              "empty": "（暂无配置档；点击「新建配置」填写并保存）",
+              "newLabel": "新建配置"
+            },
+            "title": "配置档"
+          },
+          {
+            "id": "send-log",
+            "kind": "log",
+            "logTitle": "运行 / 发送日志",
+            "title": "运行 / 发送日志"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "actionLabels": {},
+    "actionLong": {},
+    "actionPage": {},
+    "group": "mock",
+    "icon": "syslog",
+    "id": "syslog-recv",
+    "kind": "builtin",
+    "name": "Syslog 接收",
+    "order": 3,
+    "pages": [
+      {
+        "id": "console",
+        "title": "Syslog 接收",
+        "views": [
+          {
+            "form": {
+              "advancedTitle": "",
+              "buttons": [
+                {
+                  "actionId": "start",
+                  "danger": false,
+                  "label": "启动监听",
+                  "primary": true
+                },
+                {
+                  "actionId": "stop",
+                  "danger": true,
+                  "label": "停止",
+                  "primary": false
+                },
+                {
+                  "actionId": "save_profile",
+                  "danger": false,
+                  "label": "保存配置档",
+                  "primary": false
+                },
+                {
+                  "actionId": "delete_profile",
+                  "danger": false,
+                  "label": "删除配置档",
+                  "primary": false
+                },
+                {
+                  "actionId": "clear",
+                  "danger": false,
+                  "label": "清空已接收",
+                  "primary": false
+                },
+                {
+                  "actionId": "export_csv",
+                  "danger": false,
+                  "label": "导出 CSV",
+                  "primary": false
+                },
+                {
+                  "actionId": "export_json",
+                  "danger": false,
+                  "label": "导出 JSON",
+                  "primary": false
+                }
+              ],
+              "fields": [
+                {
+                  "advanced": false,
+                  "default": "default",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "name",
+                  "kind": "text",
+                  "label": "配置档名称",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "0.0.0.0",
+                  "height": 0,
+                  "help": "",
+                  "hint": "0.0.0.0 接收所有网卡；127.0.0.1 仅本机回环",
+                  "inlineActions": [],
+                  "key": "host",
+                  "kind": "text",
+                  "label": "监听地址",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "1514",
+                  "height": 0,
+                  "help": "",
+                  "hint": "514 为特权端口（需 root / 管理员）；普通用户建议 1514 等高端口",
+                  "inlineActions": [],
+                  "key": "port",
+                  "kind": "text",
+                  "label": "监听端口",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "udp",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "transport",
+                  "kind": "enum",
+                  "label": "传输协议",
+                  "options": [
+                    "udp",
+                    "tcp",
+                    "tls"
+                  ],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "1000",
+                  "height": 0,
+                  "help": "",
+                  "hint": "超出后丢弃最旧报文，防止内存无限增长",
+                  "inlineActions": [],
+                  "key": "max_events",
+                  "kind": "text",
+                  "label": "内存保留条数",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                }
+              ],
+              "note": "在本机监听端口并实时接收 syslog 报文（UDP/TCP/TLS）。可配合「Syslog 发送」或其它设备/程序，验证报文是否送达服务器；解析结果显示在下方表格，统计见运行日志。"
+            },
+            "id": "recv-form",
+            "kind": "form",
+            "title": "接收配置"
+          },
+          {
+            "id": "profiles",
+            "kind": "profiles",
+            "profiles": {
+              "actions": [
+                {
+                  "actionId": "start",
+                  "danger": false,
+                  "label": "启动",
+                  "loadEntry": true,
+                  "primary": true
+                },
+                {
+                  "actionId": "stop",
+                  "danger": false,
+                  "label": "停止",
+                  "primary": false
+                },
+                {
+                  "actionId": "delete_profile",
+                  "danger": true,
+                  "label": "删除",
+                  "primary": false
+                }
+              ],
+              "empty": "（暂无配置档；点击「新建配置」填写并保存）",
+              "newLabel": "新建配置"
+            },
+            "title": "配置档"
+          },
+          {
+            "id": "recv-table",
+            "kind": "table",
+            "table": {
+              "columns": [
+                {
+                  "align": "",
+                  "title": "#",
+                  "width": 60
+                },
+                {
+                  "align": "",
+                  "title": "接收时间",
+                  "width": 170
+                },
+                {
+                  "align": "",
+                  "title": "对端",
+                  "width": 150
+                },
+                {
+                  "align": "",
+                  "title": "主机",
+                  "width": 110
+                },
+                {
+                  "align": "",
+                  "title": "Facility",
+                  "width": 80
+                },
+                {
+                  "align": "",
+                  "title": "Severity",
+                  "width": 80
+                },
+                {
+                  "align": "",
+                  "title": "标签",
+                  "width": 90
+                },
+                {
+                  "align": "",
+                  "title": "内容",
+                  "width": 0
+                }
+              ],
+              "empty": "（暂无报文；启动监听后，发送端发来的 syslog 会实时出现在这里）",
+              "pageSize": 50,
+              "sourceDriven": false
+            },
+            "title": "已接收报文"
+          },
+          {
+            "id": "recv-log",
+            "kind": "log",
+            "logTitle": "运行 / 接收日志",
+            "title": "运行 / 接收日志"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "actionLabels": {},
+    "actionLong": {},
+    "actionPage": {},
+    "group": "mock",
+    "icon": "ipmi",
+    "id": "ipmi-mock",
+    "kind": "builtin",
+    "name": "IPMI Mock",
+    "order": 3,
+    "pages": [
+      {
+        "id": "console",
+        "title": "IPMI Mock",
+        "views": [
+          {
+            "form": {
+              "advancedTitle": "",
+              "buttons": [
+                {
+                  "actionId": "start",
+                  "danger": false,
+                  "label": "启动模拟",
+                  "primary": true
+                },
+                {
+                  "actionId": "stop",
+                  "danger": true,
+                  "label": "停止",
+                  "primary": false
+                },
+                {
+                  "actionId": "save_profile",
+                  "danger": false,
+                  "label": "保存配置档",
+                  "primary": false
+                },
+                {
+                  "actionId": "delete_profile",
+                  "danger": false,
+                  "label": "删除配置档",
+                  "primary": false
+                },
+                {
+                  "actionId": "probe",
+                  "danger": false,
+                  "label": "自检（跑 1 tick 写导出文件）",
+                  "primary": false
+                }
+              ],
+              "fields": [
+                {
+                  "advanced": false,
+                  "default": "default",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "name",
+                  "kind": "text",
+                  "label": "配置档名称",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "bmc-mock-01",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "hostname",
+                  "kind": "text",
+                  "label": "告警主机名（host=）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "1.0",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "tick",
+                  "kind": "text",
+                  "label": "刷新周期 tick（秒）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "42",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "seed",
+                  "kind": "text",
+                  "label": "随机种子（-1 = 不固定）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "0",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "duration",
+                  "kind": "text",
+                  "label": "持续秒数（0 = 一直运行）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "exports/ipmi-mock",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "export_dir",
+                  "kind": "text",
+                  "label": "导出目录（相对项目根）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "true",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "export_csv",
+                  "kind": "bool",
+                  "label": "导出 sdr.csv",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "true",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "export_json",
+                  "kind": "bool",
+                  "label": "导出 sensors.json",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "true",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "syslog_enabled",
+                  "kind": "bool",
+                  "label": "越限告警转发 syslog",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "127.0.0.1",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "syslog_host",
+                  "kind": "text",
+                  "label": "syslog 目标地址",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "514",
+                  "height": 0,
+                  "help": "",
+                  "hint": "可填 1514 等非特权端口，并用 syslog_test.py 接收验证",
+                  "inlineActions": [],
+                  "key": "syslog_port",
+                  "kind": "text",
+                  "label": "syslog 目标端口",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "udp",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "syslog_transport",
+                  "kind": "enum",
+                  "label": "syslog 传输",
+                  "options": [
+                    "udp",
+                    "tcp"
+                  ],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "23 · local7",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "facility",
+                  "kind": "enum",
+                  "label": "syslog Facility",
+                  "options": [
+                    "0 · kern",
+                    "1 · user",
+                    "2 · mail",
+                    "3 · daemon",
+                    "4 · auth",
+                    "5 · syslog",
+                    "6 · lpr",
+                    "7 · news",
+                    "8 · uucp",
+                    "9 · cron",
+                    "10 · authpriv",
+                    "11 · ftp",
+                    "12 · ntp",
+                    "13 · audit",
+                    "14 · alert",
+                    "15 · clock",
+                    "16 · local0",
+                    "17 · local1",
+                    "18 · local2",
+                    "19 · local3",
+                    "20 · local4",
+                    "21 · local5",
+                    "22 · local6",
+                    "23 · local7"
+                  ],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "3 · err",
+                  "height": 0,
+                  "help": "",
+                  "hint": "",
+                  "inlineActions": [],
+                  "key": "severity",
+                  "kind": "enum",
+                  "label": "告警 Severity",
+                  "options": [
+                    "0 · emerg",
+                    "1 · alert",
+                    "2 · crit",
+                    "3 · err",
+                    "4 · warning",
+                    "5 · notice",
+                    "6 · info",
+                    "7 · debug"
+                  ],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                },
+                {
+                  "advanced": false,
+                  "default": "CPU0 Temp | temperature | degrees C | 45 | sine | 1 | 38-62 | 60 | 65 | 2\nFan 1 | fan | RPM | 5200 | sine | 1 | 4800-6100 | - | - | 0\nPSU1 Temp | temperature | degrees C | 40 | alert-toggle | 5 | 30-60 | 55 | 70 | 2",
+                  "height": 0,
+                  "help": "",
+                  "hint": "策略可选 fixed / increment / random / sine / alert-toggle；warn、crit 填 - 表示无阈值；range 形如 38-62；后 9 列均可省略（用默认值）",
+                  "inlineActions": [],
+                  "key": "sensors",
+                  "kind": "textarea",
+                  "label": "传感器清单（每行：名称 | 类型 | 单位 | 初值 | 策略 | step | range | warn | crit | hysteresis）",
+                  "options": [],
+                  "optionsFn": "",
+                  "placeholder": "",
+                  "presets": [],
+                  "row": "",
+                  "samples": {},
+                  "section": "",
+                  "varGroups": [],
+                  "visible": {},
+                  "width": 0
+                }
+              ],
+              "note": "v1 不做 RMCP+/IPMI-over-LAN 协议仿真：按 tick 推进传感器读数（fixed / increment / random / sine / alert-toggle），越限与恢复（仅状态迁移）写实时日志并转发 syslog，同时持续覆盖导出 sdr.csv 与 sensors.json。"
+            },
+            "id": "mock-form",
+            "kind": "form",
+            "title": "模拟配置（传感器状态机）"
+          },
+          {
+            "id": "profiles",
+            "kind": "profiles",
+            "profiles": {
+              "actions": [
+                {
+                  "actionId": "start",
+                  "danger": false,
+                  "label": "启动",
+                  "loadEntry": true,
+                  "primary": true
+                },
+                {
+                  "actionId": "probe",
+                  "danger": false,
+                  "label": "自检",
+                  "loadEntry": true,
+                  "primary": false
+                },
+                {
+                  "actionId": "stop",
+                  "danger": false,
+                  "label": "停止",
+                  "primary": false
+                },
+                {
+                  "actionId": "delete_profile",
+                  "danger": true,
+                  "label": "删除",
+                  "primary": false
+                }
+              ],
+              "empty": "（暂无配置档；点击「新建配置」填写并保存）",
+              "newLabel": "新建配置"
+            },
+            "title": "配置档"
+          },
+          {
+            "id": "mock-log",
+            "kind": "log",
+            "logTitle": "实时值 / 告警日志",
+            "title": "实时值 / 告警日志"
+          }
+        ]
+      }
+    ]
+  }
+]

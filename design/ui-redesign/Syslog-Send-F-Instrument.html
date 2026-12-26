@@ -1,0 +1,2166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Syslog 发送 · 现场回放控制台（精密仪器 F · 运维版）</title>
+<style>
+:root{
+  --bg:#E8E7E1;--plate:#F8F7F3;--plate-2:#F0EFE9;--card:#FFFFFF;
+  --line:#D6D4CB;--line-2:#C2C0B7;--ink:#1B1D20;--ink-2:#4D5158;--ink-3:#7C8088;
+  --accent:#FF4D00;--accent-hover:#E64400;--accent-soft:#FFF0E8;
+  --ok:#18794E;--ok-bright:#2FD27D;--ok-soft:#E6F5EC;--warn:#B36800;--warn-soft:#FFF5E0;--err:#D13B2B;--err-soft:#FCECE9;
+  --bezel:#191B1F;--bezel-2:#22252B;--bezel-line:#31353D;--bezel-ink:#F2F1EC;--bezel-dim:#8C919B;
+  --mono:Consolas,"SF Mono","JetBrains Mono","Cascadia Mono",Menlo,monospace;
+  --sans:"Inter","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font:12.5px/1.45 var(--sans);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+.sp{flex:1}
+
+.ops-shell{display:flex;height:100vh;width:100vw;overflow:hidden;color:var(--ink)}
+/* ===== 左侧深色仪表轨 ===== */
+.rail{width:54px;background:#1B1D21;color:#B9BDC5;display:flex;flex-direction:column;align-items:center;flex:none;border-right:1px solid #101114;z-index:5}
+.rail-logo{width:34px;height:34px;margin:10px 0 14px;border-radius:7px;background:#25282E;display:flex;align-items:center;justify-content:center;border:1px solid #343841}
+.rail-logo img{width:26px;height:26px;object-fit:contain;display:block}
+.rail-btn{width:40px;height:46px;margin-bottom:6px;border:1px solid transparent;border-radius:6px;background:transparent;color:#8E939C;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:background .1s,color .1s}
+.rail-btn b{font:700 11px var(--mono);letter-spacing:.04em}
+.rail-btn span{font-size:9px;color:inherit}
+.rail-btn:hover{background:#25282E;color:#EAE9E4}
+.rail-btn.active{background:#2B241F;color:#FF6A33;border-color:#553321}
+.rail-foot{margin-top:auto;padding:10px 0 12px;display:flex;flex-direction:column;gap:6px}
+
+.stage{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;background:radial-gradient(#D4D2C9 1px,transparent 1px) 0 0/22px 22px;background-color:var(--bg)}
+.stage>.topbar,.stage>.workarea,.stage>.log-strip{position:relative}
+.stage::before{content:"";position:absolute;inset:46px 0 34px 0;background:var(--bg);z-index:0}
+.stage>*{z-index:1}
+
+/* ===== 顶栏 ===== */
+.topbar{height:46px;flex:none;background:var(--plate);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 14px}
+.crumb{display:flex;align-items:baseline;gap:8px;margin-right:6px}
+.crumb b{font-size:14px;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+.crumb span{font:10.5px var(--mono);color:var(--ink-3);letter-spacing:.06em}
+.seg-tabs{display:flex;background:var(--plate-2);border:1px solid var(--line);border-radius:6px;padding:2px;gap:2px}
+.seg-tab{border:none;background:transparent;padding:4px 11px;font-size:12px;color:var(--ink-2);border-radius:4px;font-weight:500}
+.seg-tab.active{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08);font-weight:600}
+.prof-sel{height:29px;max-width:220px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:5px;padding:0 8px;font-size:12px;outline:none}
+.tbtn{height:29px;border:1px solid var(--line);background:var(--plate);color:var(--ink-2);border-radius:5px;padding:0 10px;font-size:12px;display:inline-flex;align-items:center;gap:5px}
+.tbtn:hover{background:var(--card);color:var(--ink);border-color:var(--line-2)}
+.tbtn.icon{width:30px;padding:0;justify-content:center;border-radius:50%}
+.kbd{font:10px var(--mono);background:var(--plate-2);border:1px solid var(--line);border-radius:3px;padding:0 4px;color:var(--ink-3)}
+
+/* ===== 主工作台三栏 ===== */
+.workarea{flex:1;min-height:0;padding:12px 14px;overflow:hidden}
+.bench-grid{display:grid;grid-template-columns:364px minmax(0,1fr);gap:12px;height:100%;min-height:0}
+.plate{background:var(--plate);border:1px solid var(--line);border-radius:6px;box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 1px 2px rgba(20,22,26,.04);display:flex;flex-direction:column;min-height:0;min-width:0}
+.plate-hd{height:36px;flex:none;padding:0 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.sec-idx{font:700 10.5px var(--mono);color:var(--accent);letter-spacing:.04em}
+.plate-title{font-size:12.5px;font-weight:650;color:var(--ink)}
+.plate-sub{font:10px var(--mono);color:var(--ink-3);letter-spacing:.05em}
+.plate-bd{padding:12px;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+
+/* ===== 左侧：报文源 ===== */
+.ta-wrap{position:relative;flex:1;min-height:180px;display:flex}
+.ta-raw{flex:1;width:100%;border:1px solid var(--line-2);border-radius:4px;background:var(--card);color:var(--ink);font:12px/1.62 var(--mono);padding:11px 12px 11px 14px;resize:none;outline:none;box-shadow:inset 3px 0 0 transparent;transition:box-shadow .1s,border-color .1s}
+.ta-raw:focus{border-color:var(--ink-2);box-shadow:inset 3px 0 0 var(--accent)}
+.ta-raw::placeholder{color:#A3A69E}
+.parse-status{display:flex;align-items:center;gap:7px;padding:6px 9px;background:var(--plate-2);border:1px solid var(--line);border-radius:4px;font-size:11px;color:var(--ink-2);min-height:29px}
+.led{width:6px;height:6px;border-radius:50%;background:#B5B3AA;flex:none}
+.led.ok{background:var(--ok-bright);box-shadow:0 0 0 2px rgba(47,210,125,.15)}
+.led.orange{background:var(--accent)}
+.src-actions{display:flex;align-items:center;gap:7px}
+.btn{height:32px;border:1px solid var(--line-2);background:var(--card);color:var(--ink);border-radius:5px;padding:0 11px;font-size:12px;font-weight:550;display:inline-flex;align-items:center;justify-content:center;gap:5px;transition:background .1s,border-color .1s}
+.btn:hover{background:var(--plate-2);border-color:var(--ink-3)}
+.btn.sm{height:28px;padding:0 8px;font-size:11.5px}
+.btn.ghost{background:transparent;border-color:var(--line)}
+.btn.ghost:hover{background:var(--plate-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
+.btn.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.btn.danger-text{color:var(--err)}
+.btn-txt{border:none;background:transparent;color:var(--ink-2);font-size:11.5px;padding:4px 6px;border-radius:4px;text-decoration:none}
+.btn-txt:hover{background:var(--plate-2);color:var(--ink)}
+
+/* 字节一致性指纹屏 */
+.parity-bezel{background:var(--bezel);border:1px solid #111214;border-radius:5px;padding:10px 11px;color:var(--bezel-ink);flex:none}
+.pb-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.pb-lab{font:10px var(--mono);letter-spacing:.09em;color:var(--bezel-dim)}
+.pb-badge{font:700 10px var(--mono);padding:2px 7px;border-radius:3px;letter-spacing:.06em;background:rgba(47,210,125,.13);color:var(--ok-bright);border:1px solid rgba(47,210,125,.3)}
+.pb-badge.regen{background:rgba(255,77,0,.16);color:#FF7A47;border-color:rgba(255,77,0,.4)}
+.pb-row{display:flex;justify-content:space-between;align-items:center;font:11px var(--mono);line-height:1.7}
+.pb-row span:first-child{color:var(--bezel-dim)}
+.pb-hash{color:#E8E9EC}
+.pb-foot{margin-top:6px;padding-top:6px;border-top:1px solid var(--bezel-line);font-size:10.5px;color:#B7BCC4;display:flex;justify-content:space-between}
+
+/* ===== 中栏：解析结果与待发字节 ===== */
+.mode-row{display:flex;align-items:center;gap:10px;flex:none;padding:10px 12px 0}
+.rocker{display:inline-flex;background:#22242A;border:1px solid #15171B;padding:3px;border-radius:6px;gap:3px;box-shadow:inset 0 1px 3px rgba(0,0,0,.35)}
+.rk-opt{height:30px;padding:0 13px;border:none;background:transparent;color:#9FA4AD;font-size:12px;font-weight:600;border-radius:4px;display:inline-flex;align-items:center;gap:7px;transition:background .08s}
+.rk-opt:hover{color:#E7E7E3}
+.rk-opt.active{background:#F7F6F1;color:#191B1F;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.rk-opt.active::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.rk-note{font-size:11px;color:var(--ink-3)}
+
+.telemetry{display:flex;gap:10px;flex:none;padding:0 12px}
+.pri-box{width:196px;flex:none;background:var(--bezel);border:1px solid #101114;border-radius:5px;padding:10px 12px;color:var(--bezel-ink);position:relative}
+.pri-box::after{content:"";position:absolute;top:9px;right:10px;width:5px;height:5px;background:var(--accent);border-radius:1px}
+.pri-lab{font:10px var(--mono);color:var(--bezel-dim);letter-spacing:.12em}
+.pri-num{font:700 34px/1.12 var(--mono);letter-spacing:-.02em;margin-top:2px;color:#FFFFFF}
+.pri-eq{font:11px var(--mono);color:var(--ok-bright);margin-top:2px}
+.pri-sub{margin-top:6px;padding-top:6px;border-top:1px solid var(--bezel-line);font:10.5px var(--mono);color:#C7CBD2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kv-grid{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 14px;padding:9px 12px;background:var(--card);border:1px solid var(--line);border-radius:5px;align-content:center}
+.kv{padding:5px 0;border-bottom:1px dashed var(--line);min-width:0}
+.kv:nth-last-child(-n+4){border-bottom:none}
+.kv-k{font:10px var(--mono);color:var(--ink-3);letter-spacing:.04em}
+.kv-v{font:12px/1.5 var(--mono);font-weight:600;color:var(--ink);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
+.kv-v.link{cursor:pointer;text-decoration:underline dotted transparent}
+.kv-v.link:hover{text-decoration-color:var(--ink-3)}
+.fmt-pill{display:inline-block;font:700 11px var(--mono);padding:1px 7px;border-radius:3px;background:var(--ink);color:var(--card);margin-right:6px}
+
+/* 最终报文一行 + HEX 字节监视 */
+.payload-sec{padding:0 12px;flex:none}
+.ps-hd{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.ps-title{font-size:12px;font-weight:650;color:var(--ink)}
+.line-pager{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:4px;background:var(--card);overflow:hidden}
+.line-pager button{border:none;background:transparent;width:22px;height:23px;color:var(--ink-2);font-family:var(--mono)}
+.line-pager button:hover{background:var(--plate-2)}
+.line-pager span{font:10.5px var(--mono);padding:0 6px;color:var(--ink-2);border-left:1px solid var(--line);border-right:1px solid var(--line);height:23px;line-height:23px}
+.mini-seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--card)}
+.mini-seg button{border:none;background:transparent;padding:2px 8px;font:10.5px var(--mono);color:var(--ink-2);height:23px}
+.mini-seg button.active{background:var(--ink);color:var(--card)}
+.payload-line{height:48px;display:flex;align-items:center;background:var(--card);border:1px solid var(--line-2);border-left:3px solid var(--ok-bright);border-radius:4px;padding:0 12px;font:12.5px var(--mono);color:var(--ink);overflow-x:auto;white-space:pre;scrollbar-width:thin}
+.payload-line.regen{border-left-color:var(--accent)}
+.payload-line::-webkit-scrollbar{height:4px}
+.payload-line::-webkit-scrollbar-thumb{background:var(--line-2)}
+
+.hex-box{height:108px;overflow:hidden;background:var(--bezel);border-radius:4px;padding:8px 11px;font:11px/1.55 var(--mono);color:#D4D8DF;position:relative}
+.hex-line{white-space:pre}
+.hex-off{color:#7E8592;display:inline-block;width:48px}
+.hex-bytes{color:#E9EAEE}
+.hex-ascii{color:var(--ok-bright)}
+.hex-cap{position:absolute;right:9px;top:7px;font:10px var(--mono);color:var(--bezel-dim);background:var(--bezel);padding:0 4px}
+
+/* 微调折叠区 */
+.tune-bar{margin:0 12px;padding:8px 10px;border:1px dashed var(--line-2);border-radius:5px;background:var(--plate-2);display:flex;align-items:center;gap:8px;flex:none;cursor:pointer}
+.tune-bar:hover{background:var(--plate-2);border-color:var(--ink-3)}
+.tune-arrow{font:11px var(--mono);color:var(--ink-2);display:inline-block;transition:transform .1s}
+.tune-bar.open .tune-arrow{transform:rotate(90deg)}
+.tune-panel{margin:0 12px;padding:10px;border:1px solid var(--line);border-radius:5px;background:var(--card);display:grid;grid-template-columns:1fr 1fr;gap:9px 10px;flex:none}
+.tune-panel .span2{grid-column:1/-1}
+.tune-notice{grid-column:1/-1;padding:8px 10px;border-radius:4px;background:var(--warn-soft);border:1px solid #EBD49D;color:#7A4B00;font-size:11.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+.f-cell{display:flex;flex-direction:column;gap:4px;min-width:0}
+.f-lab{font-size:11px;color:var(--ink-2);font-weight:500}
+.ctl{width:100%;height:30px;border:1px solid var(--line-2);border-radius:4px;background:var(--card);color:var(--ink);padding:0 8px;font-size:12px;outline:none}
+.ctl:focus{border-color:var(--ink);box-shadow:0 0 0 2px rgba(255,77,0,.12)}
+textarea.ctl{font:11.5px/1.55 var(--mono);padding:7px 9px;height:auto;resize:vertical}
+.f-cell.invalid .ctl{border-color:var(--err);background:var(--err-soft)}
+.flash{animation:fl 1s ease}
+@keyframes fl{0%,40%{box-shadow:0 0 0 2px var(--accent)}100%{box-shadow:none}}
+
+.cta-footer{margin-top:auto;padding:10px 12px;border-top:1px solid var(--line);display:flex;align-items:center;gap:9px;flex:none;background:var(--plate);border-radius:0 0 6px 6px}
+.cta-main{height:42px;padding:0 22px;font-size:13.5px;font-weight:700;background:var(--accent);color:#fff;border:1px solid var(--accent);border-radius:5px;letter-spacing:.02em;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.cta-main:hover{background:var(--accent-hover)}
+.cta-main.armed{background:var(--ink);border-color:var(--ink)}
+
+/* ===== 右栏：发送控制 ===== */
+.dispatch-armed{box-shadow:inset 0 0 0 1.5px var(--ok-bright),0 0 0 3px rgba(47,210,125,.12)}
+.op-sub-hd{font:10px var(--mono);letter-spacing:.08em;color:var(--ink-3);margin-bottom:5px;display:flex;justify-content:space-between}
+.in-grid2{display:grid;grid-template-columns:1fr 84px;gap:8px}
+.transport-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rate-chips{display:flex;gap:4px;margin-top:5px}
+.rchip{flex:1;height:22px;border:1px solid var(--line);background:var(--card);border-radius:3px;font:10.5px var(--mono);color:var(--ink-2)}
+.rchip:hover{border-color:var(--ink-3)}
+.rchip.active{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.honesty-box{border:1px solid var(--line);background:var(--plate-2);border-radius:4px;padding:8px 9px;font-size:11px;line-height:1.55;color:var(--ink-2)}
+.honesty-box b{color:var(--ink);font-weight:650}
+.action-deck{margin-top:auto;border-top:1px solid var(--line);padding-top:11px;display:grid;grid-template-columns:1fr 1fr;grid-template-areas:"start start" "stop probe" "save del";gap:7px}
+.action-deck [data-form-action="start"]{grid-area:start;height:44px;font-size:14px;font-weight:700;border-radius:5px}
+.action-deck [data-form-action="stop"]{grid-area:stop;height:33px}
+.action-deck [data-form-action="probe"]{grid-area:probe;height:33px}
+.action-deck [data-form-action="save_profile"]{grid-area:save;height:31px;font-size:11.5px}
+.action-deck [data-form-action="delete_profile"]{grid-area:del;height:31px;font-size:11.5px}
+.send-once{height:33px;width:100%;border:1px solid var(--ink);background:var(--ink);color:var(--card);border-radius:5px;font-size:12px;font-weight:600;margin-bottom:2px}
+.send-once:hover{background:#2E3138}
+.run-meter{background:var(--bezel);color:var(--bezel-ink);border-radius:5px;padding:8px 10px;margin-top:4px}
+.rm-top{display:flex;justify-content:space-between;align-items:center;font:11px var(--mono)}
+.rm-sent{font:700 18px var(--mono);color:#fff}
+.rm-bar{height:3px;background:#2F333B;border-radius:2px;margin-top:6px;overflow:hidden}
+.rm-fill{height:100%;width:0;background:var(--accent);transition:width .15s linear}
+
+/* ===== 底部日志细栏 ===== */
+.log-strip{height:34px;flex:none;background:#17191D;color:#D6D9DF;border-top:1px solid #0D0E11;transition:height .16s ease;display:flex;flex-direction:column;overflow:hidden}
+.log-strip.open{height:198px}
+.log-bar{height:33px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px;cursor:pointer;user-select:none}
+.log-title{font-size:11.5px;font-weight:600;color:#F0EFEA}
+.log-cnt{font:10px var(--mono);background:#2B2F36;color:#BFC4CE;padding:0 6px;border-radius:8px;line-height:16px}
+.log-latest{flex:1;font:11px var(--mono);color:#A7B0BC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.log-latest.lv-ok{color:#6EE7A8}.log-latest.lv-err{color:#FF8A7A}.log-latest.lv-warn{color:#FCD37D}
+.log-btn{font:11px var(--sans);color:#B9BEC7;background:transparent;border:1px solid #343943;border-radius:4px;padding:1px 8px;height:22px;cursor:pointer}
+.log-btn:hover{color:#fff;border-color:#5A616E}
+.log-body{flex:1;overflow:auto;padding:6px 14px 10px;font:11px/1.55 var(--mono);border-top:1px solid #282C34}
+.lg-line{white-space:pre-wrap;word-break:break-all;color:#C9CED8}
+.lg-ok{color:#6EE7A8}.lg-warn{color:#FCD37D}.lg-error{color:#FF8A7A}
+
+/* ===== 抽屉 / 弹窗 / Toast ===== */
+.scrim{position:fixed;inset:0;background:rgba(22,24,28,.38);backdrop-filter:blur(1.5px);z-index:40;display:none}
+.scrim.open{display:block}
+.drawer{position:fixed;top:10px;right:10px;bottom:10px;width:580px;max-width:94vw;background:var(--plate);border:1px solid var(--line-2);border-radius:7px;box-shadow:-12px 0 38px rgba(15,17,22,.18);z-index:45;display:none;flex-direction:column;color:var(--ink)}
+.drawer.open{display:flex}
+.drawer.narrow{width:420px}
+.dr-hd{height:44px;flex:none;padding:0 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;background:var(--plate);border-radius:7px 7px 0 0}
+.dr-title{font-size:14px;font-weight:700;color:var(--ink)}
+.dr-sub{font-size:11.5px;color:var(--ink-3)}
+.dr-body{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:14px}
+.cfg-sec{border:1px solid var(--line);border-radius:5px;background:var(--card);padding:11px 12px}
+.cfg-sec-t{font-size:12px;font-weight:650;color:var(--ink);margin-bottom:9px;display:flex;align-items:center;gap:7px}
+.cfg-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cfg-grid .span2{grid-column:1/-1}
+.tok-wrap{display:flex;flex-wrap:wrap;gap:5px}
+.tok-btn{font:11px var(--mono);border:1px solid var(--line);background:var(--plate);color:var(--ink-2);border-radius:4px;padding:3px 8px}
+.tok-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.wm-row{display:grid;grid-template-columns:28px 1fr 100px 56px 44px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:11.5px}
+.wm-idx{font:11px var(--mono);color:var(--ink-3)}
+.wm-pat{font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wm-mini{height:27px;width:100%;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink);font-size:11px;padding:0 5px}
+.wm-prob{font:11px var(--mono);text-align:right;color:var(--accent);font-weight:700}
+.dist-bar{display:flex;height:5px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:4px}
+.dist-seg{height:100%}
+.help-pre{white-space:pre-wrap;font:11.5px/1.65 var(--sans);color:var(--ink-2);background:var(--plate-2);padding:9px 11px;border-radius:4px;border:1px solid var(--line)}
+
+.modal-scrim{position:fixed;inset:0;background:rgba(22,24,28,.4);backdrop-filter:blur(1.5px);z-index:60;display:flex;align-items:center;justify-content:center;padding:24px}
+.modal-box{width:560px;max-width:95vw;max-height:90vh;background:var(--plate);border:1px solid var(--line-2);border-radius:8px;box-shadow:0 22px 60px rgba(0,0,0,.24);display:flex;flex-direction:column;color:var(--ink)}
+.modal-box.wide{width:760px}
+.json-pre{margin:0;background:var(--bezel);color:#E3E6EC;font:11.5px/1.6 var(--mono);padding:12px;border-radius:5px;overflow:auto;max-height:380px;user-select:all}
+.seg-chip{font:10.5px var(--mono);padding:4px 7px;border:1px solid var(--line);background:var(--card);border-radius:3px;color:var(--ink)}
+.pv-row{display:grid;grid-template-columns:34px 88px 1fr;gap:8px;padding:7px 10px;border-bottom:1px solid var(--line);font-size:11.5px;cursor:pointer;align-items:center}
+.pv-row:hover{background:var(--plate-2)}
+.pv-row.selected{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.pv-seq{font:700 11px var(--mono);color:var(--accent)}
+.pv-meta{font:10.5px var(--mono);color:var(--ink-3)}
+.pv-txt{font:11px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.anat-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.hint-note{font-size:11.5px;color:var(--ink-3);line-height:1.55}
+
+/* Profiles 列表 */
+.list-panel{background:var(--plate);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.list-toolbar{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line)}
+.list-search{height:31px;width:270px;border:1px solid var(--line-2);background:var(--card);color:var(--ink);border-radius:5px;padding:0 10px;font-size:12px;outline:none}
+.prof-table{width:100%;border-collapse:collapse}
+.prof-table th{text-align:left;font-size:11px;font-weight:600;color:var(--ink-3);padding:9px 16px;background:var(--plate-2);border-bottom:1px solid var(--line)}
+.prof-table td{padding:11px 16px;border-bottom:1px solid var(--line);vertical-align:middle}
+.prof-name{font-weight:650;color:var(--ink);font-size:13px}
+.prof-sub{font:11px var(--mono);color:var(--ink-3);margin-top:2px}
+.meta-tag{font:10.5px var(--mono);background:var(--plate-2);border:1px solid var(--line);color:var(--ink-2);padding:1px 6px;border-radius:3px;margin-right:4px}
+.row-actions{display:flex;justify-content:flex-end;gap:6px}
+
+.toast-stack{position:fixed;bottom:44px;right:16px;z-index:80;display:flex;flex-direction:column;gap:7px;pointer-events:none}
+.toast{pointer-events:auto;min-width:240px;max-width:420px;background:#1E2026;color:#F2F1EC;border-left:3px solid var(--ok-bright);border-radius:5px;padding:10px 13px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.22);display:flex;align-items:center;gap:10px}
+.toast.err{border-left-color:var(--err)}
+.t-act{border:1px solid #4B515C;background:transparent;color:#fff;border-radius:4px;padding:2px 8px;font-size:11.5px}
+.stamp{font:700 11px var(--mono);padding:2px 8px;border-radius:3px;background:var(--ok-soft);color:var(--ok);border:1px solid #AEDCC2}
+
+[data-theme="rack"]{--bg:#131518;--plate:#1B1E23;--plate-2:#21242B;--card:#22262D;--line:#2D313A;--line-2:#3B404B;--ink:#ECEBE6;--ink-2:#B2B7C0;--ink-3:#7E8592;--accent-soft:#34251E;--ok-soft:#1A2E25;--warn-soft:#332B1A;--err-soft:#362220}
+[data-theme="rack"] .plate{box-shadow:none}
+[data-theme="rack"] .ta-raw,[data-theme="rack"] .payload-line{background:#1D2027}
+[data-theme="rack"] .payload-line{border-left-color:var(--ok-bright)}
+[data-theme="rack"] .payload-line.regen{border-left-color:var(--accent)}
+[data-theme="rack"] .seg-tab.active{box-shadow:none}
+[data-theme="rack"] .cta-footer{background:var(--plate)}
+[data-theme="rack"] .fmt-pill{background:#ECEBE6;color:#181A1E}
+[data-theme="rack"] .stage::before{display:none}
+
+/* HEX 固定网格字节单元：永不因字宽重叠 */
+.hx-row{display:grid;grid-template-columns:48px repeat(16,19px) 16px auto;align-items:center;font:11px/1.65 Consolas,"SF Mono",monospace}
+.hx-off{color:#7E8592}
+.hx-b{color:#E6E8EE;text-align:left}
+.hx-b.sp8{margin-left:4px}
+.hx-b.empty{color:transparent}
+.hx-a{grid-column:18;color:#5CE69B;white-space:pre;border-left:1px solid #343943;padding-left:10px}
+.seg-scale-bar{display:flex;height:5px;border-radius:3px;overflow:hidden;background:var(--line)}
+.kv-ex-row{display:flex;justify-content:space-between;gap:10px;padding:3.5px 0;border-bottom:1px dashed var(--line);font-size:11px;align-items:baseline}
+.kv-ex-k{font:10.5px var(--mono);color:var(--ink-3);flex:none}
+.kv-ex-v{font:11px var(--mono);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.send-once{background:#23262B!important;color:#FFFFFF!important;border-color:#23262B!important}
+.send-once:hover{background:#353942!important}
+.payload-line::-webkit-scrollbar-track{background:transparent}
+[data-theme="rack"] .payload-line{scrollbar-color:#3B404B #1D2027}
+
+/* 自定义整行模板主屏编辑器 */
+.htpl-box{background:var(--card);border:1px solid #E9CDBD;border-radius:6px;padding:10px 12px;flex:none}
+.ht-hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.ht-title{font-size:12px;font-weight:700;color:var(--ink);margin-right:4px}
+.ht-sub{font-size:11px;color:var(--ink-3);margin-right:8px}
+.ht-tokens{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.ht-tk-lab{font-size:11px;color:var(--ink-3);margin-right:4px}
+.htok-btn{font:11px var(--mono);border:1px solid var(--line-2);background:var(--plate-2);color:var(--ink);border-radius:4px;padding:2px 7px;cursor:pointer}
+.htok-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.ht-foot{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:10.5px;color:var(--ink-3)}
+.ht-warn{margin-top:8px;padding:7px 10px;border-radius:4px;background:var(--warn-soft);border:1px solid #EBD49D;color:#7A4B00;font-size:11.5px;align-items:center;gap:8px}
+
+/* 双栏融合布局：格式+发送数据+发送控制合一 */
+.rk-opt{white-space:nowrap;flex:none}
+.merged-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:12px 14px;overflow:hidden}
+.cfg-strip{background:#FBF5F0;border:1px solid #E9CDBD;border-left:3px solid var(--accent);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:9px;flex:none}
+.cs-title-row{display:flex;align-items:center;gap:10px}
+.cs-title{font-size:12px;font-weight:700;color:var(--ink)}
+.cs-hint{font-size:11px;color:var(--ink-2)}
+.cs-grid{display:grid;grid-template-columns:minmax(180px,1.8fr) 88px 112px minmax(200px,1.5fr) minmax(140px,1.1fr);gap:10px}
+.cs-grid .ctl{height:33px;background:var(--card)}
+.cs-grid .f-lab{font-weight:600;color:var(--ink)}
+.cs-subrow{display:flex;align-items:center;justify-content:space-between;gap:14px;border-top:1px dashed #E5CFC2;padding-top:9px}
+.cs-mode-box{flex:none;width:322px}
+.cs-pace-box{display:flex;align-items:flex-end;gap:10px;min-width:0}
+.cs-pace-box .f-cell{width:100%!important}
+.cs-pace-box #condStopRow{width:196px!important;flex:none}
+.cs-pace-box .maxrate-cell{width:236px!important;flex:none}
+.cs-pace-box .rchip{padding:0 6px;font-size:10px}
+[data-theme="rack"] .cfg-strip{background:#221F1E;border-color:#4A352A}
+[data-theme="rack"] .cs-subrow{border-top-color:#3A302B}
+
+.merged-data{flex:1;min-height:110px;display:flex;flex-direction:column}
+.merged-data .ps-hd{margin-bottom:7px}
+.merged-data .ps-title{font-size:13.5px;font-weight:700}
+.merged-hero{flex:1;min-height:96px!important;max-height:none!important}
+.meta-inline{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:7px;padding:5px 8px;background:var(--plate-2);border:1px solid var(--line);border-radius:4px;font-size:11px;color:var(--ink-3);white-space:nowrap;overflow:hidden}
+.meta-inline b{font-family:var(--mono);font-weight:600;color:var(--ink);max-width:150px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.meta-inline i{font-style:normal;color:var(--line-2)}
+.merged-body .tune-bar{margin:0}
+.merged-body .tune-panel{margin:0}
+.ledger-fold{border:1px solid var(--line);border-radius:5px;background:var(--card);flex:none;font-size:11.5px;overflow:hidden}
+.ledger-fold summary{height:31px;padding:0 11px;display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;color:var(--ink);list-style:none}
+.ledger-fold summary::-webkit-details-marker{display:none}
+.ledger-fold summary::before{content:'▸';color:var(--ink-3);font-size:10px}
+.ledger-fold[open] summary::before{content:'▾'}
+.lf-sub{font-weight:400;font-size:10.5px;color:var(--ink-3)}
+.merged-footer{flex:none;padding:10px 14px;border-top:1px solid var(--line);background:var(--plate);display:flex;align-items:center;gap:10px;border-radius:0 0 6px 6px}
+.merged-footer .action-deck{display:flex;flex-direction:row;gap:8px;margin:0;padding:0;border:none;align-items:center}
+.merged-footer .action-deck .btn{height:34px;padding:0 14px;grid-area:auto!important;font-size:12px}
+.merged-footer .action-deck .btn.primary{height:38px;padding:0 26px;font-size:13.5px}
+
+/* 自定义变量管理 */
+.cv-box{margin:4px 0 8px;padding:10px 11px;border:1px solid var(--line-2);border-radius:5px;background:var(--plate)}
+.cv-hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.cv-title{font-size:11.5px;font-weight:700;color:var(--ink)}
+.cv-sub{font-size:10.5px;color:var(--ink-3)}
+.cv-add-row{display:flex;gap:6px;margin-bottom:8px}
+.cv-row{display:grid;grid-template-columns:126px minmax(0,1fr) 48px;gap:6px;align-items:center;margin-bottom:5px}
+.cv-chip{text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cv-row .ctl{height:28px;font-size:11.5px}
+.cv-row .btn{height:28px;padding:0 6px;font-size:11px}
+
+/* 顶部格式设置前置条 */
+.fmt-front-bar{margin:12px 12px 0;padding:11px 13px;background:var(--card);border:1px solid var(--line-2);border-left:3px solid var(--accent);border-radius:5px;display:flex;align-items:center;gap:16px;flex:none}
+.ff-left{flex:none;width:236px}
+.ff-left .f-lab{font-size:11px;font-weight:650;color:var(--ink);letter-spacing:.02em}
+.ff-left .ctl{height:33px;font-size:13px;font-weight:600}
+.ff-right{flex:1;min-width:0;border-left:1px solid var(--line);padding-left:16px;display:flex;flex-direction:column;gap:4px}
+.ff-detected{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--ink-3)}
+.ff-sub{font-size:11px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 发送的数据主视觉区 */
+.payload-hero .ps-title{font-size:13px;font-weight:700}
+.hero-payload{display:block!important;height:auto!important;min-height:126px;max-height:230px;overflow:auto!important;white-space:pre-wrap!important;word-break:break-all;padding:14px 16px!important;font:13px/1.78 var(--mono)!important;align-items:flex-start}
+.slim-kv{margin:12px 12px 0;grid-template-columns:repeat(4,minmax(0,1fr));padding:6px 12px;flex:none}
+.slim-kv .kv{padding:5px 0}
+[data-theme="rack"] .fmt-front-bar{background:var(--card);border-color:var(--line-2)}
+
+.fw-flex{display:flex}
+
+</style>
+</head>
+<body>
+<div class="ops-shell app" id="appRoot" data-theme="paper">
+  <aside class="rail" aria-label="仪器功能轨">
+    <div class="rail-logo" title="IT-Ops Toolkit"><img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/WzBvb8n55o6V30xJYsVcsZd6nNd" alt="IT-Ops"></div>
+    <button class="rail-btn active" id="railBtnTx" data-mode-btn="detail" title="Syslog 发送工作台"><b>TX</b><span>发送</span></button>
+    <button class="rail-btn" id="railBtnPrf" data-mode-btn="list" title="配置档列表"><b>PRF</b><span>配置</span></button>
+    <button class="rail-btn" data-act="open-adv" title="完整配置（全部专业参数）"><b>CFG</b><span>参数</span></button>
+    <div class="rail-foot">
+      <button class="rail-btn" id="themeToggleBtn" title="切换暖纸白 / 暗色机架"><b id="themeBtnText">暗</b><span>主题</span></button>
+    </div>
+  </aside>
+
+  <div class="stage">
+    <header class="topbar">
+      <div class="crumb"><b>Syslog 发送</b><span>FIELD REPLAY · RFC 3164 / 5424</span></div>
+      <div class="seg-tabs" role="tablist">
+        <button class="seg-tab active" data-mode-btn="detail">发送台</button>
+        <button class="seg-tab" data-mode-btn="list">配置档 <span class="mono" id="topProfCount">4</span></button>
+      </div>
+      <select class="prof-sel" id="profileQuickSelect" title="快速载入配置档（LoadEntry）"></select>
+      <span class="sp"></span>
+      <button class="tbtn" data-act="open-adv">完整配置</button>
+      <button class="tbtn" data-act="open-script">脚本参数</button>
+      <span class="mono" id="topClock" style="font-size:11px;color:var(--ink-3)">--:--:--</span>
+    </header>
+
+    <main class="workarea" id="workspace"></main>
+
+    <footer class="log-strip" id="logStrip">
+      <div class="log-bar" id="logBar" title="点击展开 / 收起完整日志">
+        <span class="log-title">运行 / 发送日志</span>
+        <span class="log-cnt" id="logCount">0</span>
+        <span class="log-latest" id="logLatest">就绪</span>
+        <span class="mono" id="logLinesMeta" style="font-size:10px;color:#7C8088">0 行</span>
+        <button class="log-btn" data-act="copy-logs">复制</button>
+        <button class="log-btn" data-act="export-logs">导出</button>
+        <button class="log-btn" data-act="clear-logs">清空</button>
+        <span class="log-btn" id="logToggleText" style="display:inline-flex;align-items:center">展开 ↑</span>
+      </div>
+      <div class="log-body" id="logBody"></div>
+    </footer>
+  </div>
+</div>
+<div class="scrim" id="overlayScrim"></div>
+<div id="overlayHost" style="display:contents"></div>
+<div id="modalRoot"></div>
+<div class="toast-stack" id="toastStack"></div>
+<script>
+const TOOL_SCHEMA = {"actionLabels": {}, "actionLong": {}, "actionPage": {}, "group": "mock", "icon": "send", "id": "syslog-send", "kind": "builtin", "name": "Syslog 发送", "order": 2, "pages": [{"id": "console", "title": "Syslog 发送", "views": [{"form": {"advancedTitle": "", "buttons": [{"actionId": "start", "danger": false, "label": "开始发送", "primary": true}, {"actionId": "stop", "danger": true, "label": "停止", "primary": false}, {"actionId": "save_profile", "danger": false, "label": "保存配置档", "primary": false}, {"actionId": "delete_profile", "danger": true, "label": "删除配置档", "primary": false}, {"actionId": "probe", "danger": false, "label": "自检", "primary": false}], "fields": [{"advanced": false, "default": "default", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "name", "kind": "text", "label": "配置名称", "options": [], "optionsFn": "", "placeholder": "例如：出口防火墙-DNS 回放", "presets": [], "row": "", "samples": {}, "section": "配置", "varGroups": [], "visible": {}, "width": 0}, {"advanced": false, "default": "", "height": 78, "help": "", "hint": "自动识别 RFC3164/5424 头、主机、级别、进程号与正文 KV 字段；不会自动发送。", "inlineActions": [{"actionId": "import_sample", "danger": false, "label": "解析并填充", "primary": true}], "key": "sample_raw", "kind": "textarea", "label": "用一条真实报文自动填充（可选）", "options": [], "optionsFn": "", "placeholder": "把设备导出的一整行 syslog 粘贴到这里，然后点击下方「解析并填充」", "presets": [], "row": "", "samples": {}, "section": "从现场报文开始", "varGroups": [], "visible": {}, "width": 0}, {"advanced": false, "default": "127.0.0.1", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "host", "kind": "text", "label": "目标地址", "options": [], "optionsFn": "", "placeholder": "IP 或域名", "presets": [], "row": "target", "samples": {}, "section": "发送目标", "varGroups": [], "visible": {}, "width": 0}, {"advanced": false, "default": "1514", "height": 0, "help": "", "hint": "建议 1514；514 为特权端口", "inlineActions": [], "key": "port", "kind": "text", "label": "端口", "options": [], "optionsFn": "", "placeholder": "", "presets": [], "row": "target", "samples": {}, "section": "", "varGroups": [], "visible": {}, "width": 120}, {"advanced": false, "default": "udp", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "transport", "kind": "enum", "label": "传输协议", "options": ["udp", "tcp", "tls"], "optionsFn": "", "placeholder": "", "presets": [], "row": "target", "samples": {}, "section": "", "varGroups": [], "visible": {}, "width": 120}, {"advanced": false, "default": "RFC 5424（推荐）", "height": 0, "help": "", "hint": "标准设备一般为 RFC5424 或 RFC3164；只发正文选 Raw；需要完全自定义头部选整行模板。", "inlineActions": [], "key": "format", "kind": "enum", "label": "报文格式", "options": ["RFC 5424（推荐）", "RFC 3164（传统格式）", "纯正文 Raw（无 syslog 头）", "自定义整行模板"], "optionsFn": "", "placeholder": "", "presets": [], "row": "", "samples": {}, "section": "报文格式与头部", "varGroups": [], "visible": {}, "width": 0}, {"advanced": false, "default": "23 · local7", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "facility", "kind": "enum", "label": "Facility", "options": ["0 · kern", "1 · user", "2 · mail", "3 · daemon", "4 · auth", "5 · syslog", "6 · lpr", "7 · news", "8 · uucp", "9 · cron", "10 · authpriv", "11 · ftp", "12 · ntp", "13 · audit", "14 · alert", "15 · clock", "16 · local0", "17 · local1", "18 · local2", "19 · local3", "20 · local4", "21 · local5", "22 · local6", "23 · local7"], "optionsFn": "", "placeholder": "", "presets": [], "row": "pri", "samples": {}, "section": "", "varGroups": [], "visible": {"format": ["RFC 5424（推荐）", "RFC 3164（传统格式）", "自定义整行模板"]}, "width": 200}, {"advanced": false, "default": "6 · info", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "severity", "kind": "enum", "label": "默认级别", "options": ["0 · emerg", "1 · alert", "2 · crit", "3 · err", "4 · warning", "5 · notice", "6 · info", "7 · debug"], "optionsFn": "", "placeholder": "", "presets": [], "row": "pri", "samples": {}, "section": "", "varGroups": [], "visible": {"format": ["RFC 5424（推荐）", "RFC 3164（传统格式）", "自定义整行模板"]}, "width": 200}, {"advanced": false, "default": "mock-router-01", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "hostname", "kind": "text", "label": "主机 HOSTNAME", "options": [], "optionsFn": "", "placeholder": "", "presets": [], "row": "ident", "samples": {}, "section": "", "varGroups": [], "visible": {"format": ["RFC 5424（推荐）", "RFC 3164（传统格式）", "自定义整行模板"]}, "width": 0}, {"advanced": false, "default": "mockd", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "tag", "kind": "text", "label": "应用 TAG / APP-NAME", "options": [], "optionsFn": "", "placeholder": "", "presets": [], "row": "ident", "samples": {}, "section": "", "varGroups": [], "visible": {"format": ["RFC 5424（推荐）", "RFC 3164（传统格式）", "自定义整行模板"]}, "width": 0}, {"advanced": false, "default": "-", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "procid", "kind": "text", "label": "PROCID", "options": [], "optionsFn": "", "placeholder": "-", "presets": [], "row": "ident5424", "samples": {}, "section": "", "varGroups": [], "visible": {"format": ["RFC 5424（推荐）", "自定义整行模板"]}, "width": 150}, {"advanced": false, "default": "-", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "msgid", "kind": "text", "label": "MSGID", "options": [], "optionsFn": "", "placeholder": "-", "presets": [], "row": "ident5424", "samples": {}, "section": "", "varGroups": [], "visible": {"format": ["RFC 5424（推荐）", "自定义整行模板"]}, "width": 150}, {"advanced": false, "default": "-", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "sd", "kind": "text", "label": "STRUCTURED-DATA", "options": [], "optionsFn": "", "placeholder": "-", "presets": [], "row": "ident5424", "samples": {}, "section": "", "varGroups": [], "visible": {"format": ["RFC 5424（推荐）", "自定义整行模板"]}, "width": 200}, {"advanced": false, "default": "", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "pid3164", "kind": "text", "label": "进程号 PID（显示为 TAG[pid]）", "options": [], "optionsFn": "", "placeholder": "", "presets": [], "row": "", "samples": {}, "section": "", "varGroups": [], "visible": {"format": ["RFC 3164（传统格式）"]}, "width": 220}, {"advanced": false, "default": "<{pri}>1 {ts} {hostname} {app} {procid} {msgid} {sd} {body}", "height": 64, "help": "", "hint": "可用占位：{pri} {ts} {ts3164} {hostname} {app} {procid} {pid} {msgid} {sd} {body}；正文变量仍可写在消息内容里。", "inlineActions": [], "key": "header_template", "kind": "textarea", "label": "整行模板", "options": [], "optionsFn": "", "placeholder": "", "presets": [], "row": "", "samples": {}, "section": "", "varGroups": [], "visible": {"format": ["自定义整行模板"]}, "width": 0}, {"advanced": false, "default": "interface {ifname} link down, port {port} | 3 | 1\nBGP neighbor {ip} went to {bgpstate} | 6 | 3", "height": 168, "help": "每行一条消息，发送时从多条中按权重随机选取；只写普通文本也可以。\n用 {变量} 插入动态值（如 {ip}、{ifname}），点击下方变量标签即可追加。\n行尾可追加「 | 级别 | 权重」：级别为 0–7，数字越小越严重；权重是该条被选中的相对概率。\n示例：interface {ifname} link down | 3 | 2\n不写级别时使用上方「默认级别」；权重省略时为 1。", "hint": "", "inlineActions": [{"actionId": "preview", "danger": false, "label": "预览报文", "primary": false}], "key": "templates", "kind": "textarea", "label": "消息内容（每行一条，发送时随机选取）", "options": [], "optionsFn": "", "placeholder": "可直接写普通文本；也可点下方变量插入动态值", "presets": [{"label": "接口 Up/Down", "value": "interface {ifname} link down, line protocol down (port {port}) | 3\ninterface {ifname} link up, line protocol up (port {port}) | 6"}, {"label": "BGP 邻居状态", "value": "BGP neighbor {ip} changed state to {bgpstate} | 4"}, {"label": "登录认证失败", "value": "sshd: authentication failed for user admin from {ip_src} port {port_src} | 4"}, {"label": "防火墙拒绝", "value": "%FW-4-DENY: {action} {zone_src}->{zone_dst} src={ip_src}:{port_src} dst={ip_dst}:{port} | 4"}, {"label": "DNS 查询", "value": "dns query {domain} type {dns_type} from {ip_src} rcode={dns_rcode} | 6"}, {"label": "设备心跳", "value": "device {hostname} seq={seq} health check ok at {ts} | 6"}], "row": "", "samples": {"action": "deny", "bgpstate": "Established", "domain": "www.example.com", "hostname": "mock-router-01", "ifname": "Gi0/1", "ip": "203.0.113.9", "ip_dst": "203.0.113.9", "ip_src": "10.0.0.15", "port": "24", "port_src": "51820", "seq": "42", "session_id": "1048576", "ts": "2026-12-23T10:00:00", "zone_dst": "trust", "zone_src": "untrust"}, "section": "消息内容", "varGroups": [{"label": "接口 / 设备", "tokens": ["{ifname}", "{port}", "{hostname}", "{seq}"]}, {"label": "网络 / 安全", "tokens": ["{ip}", "{ip_src}", "{ip_dst}", "{port_src}", "{action}", "{zone_src}", "{zone_dst}"]}, {"label": "服务 / 时间", "tokens": ["{bgpstate}", "{domain}", "{ts}", "{session_id}"]}], "visible": {}, "width": 0}, {"advanced": false, "default": "持续发送，直到手动停止", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "stop_mode", "kind": "enum", "label": "停止方式", "options": ["持续发送，直到手动停止", "按总条数停止", "按时长停止"], "optionsFn": "", "placeholder": "", "presets": [], "row": "", "samples": {}, "section": "发送节奏", "varGroups": [], "visible": {}, "width": 260}, {"advanced": false, "default": "20", "height": 0, "help": "", "hint": ">200 时发送事件自动聚合", "inlineActions": [], "key": "max_rate", "kind": "text", "label": "速率（条/秒）", "options": [], "optionsFn": "", "placeholder": "", "presets": [], "row": "pace", "samples": {}, "section": "", "varGroups": [], "visible": {}, "width": 150}, {"advanced": false, "default": "100", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "max_count", "kind": "text", "label": "总条数", "options": [], "optionsFn": "", "placeholder": "", "presets": [], "row": "pace", "samples": {}, "section": "", "varGroups": [], "visible": {"stop_mode": ["按总条数停止"]}, "width": 150}, {"advanced": false, "default": "60", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "duration", "kind": "text", "label": "时长（秒）", "options": [], "optionsFn": "", "placeholder": "", "presets": [], "row": "pace", "samples": {}, "section": "", "varGroups": [], "visible": {"stop_mode": ["按时长停止"]}, "width": 150}, {"advanced": true, "default": "使用发送时的当前时间", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "time_source", "kind": "enum", "label": "报文头时间来源", "options": ["使用发送时的当前时间", "按正文 time 字段回放", "使用固定起始时间"], "optionsFn": "", "placeholder": "", "presets": [], "row": "", "samples": {}, "section": "时间与编码", "varGroups": [], "visible": {}, "width": 0}, {"advanced": true, "default": "", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "fixed_time", "kind": "text", "label": "固定起始时间", "options": [], "optionsFn": "", "placeholder": "2024-09-10T19:14:55+08:00", "presets": [], "row": "", "samples": {}, "section": "", "varGroups": [], "visible": {"time_source": ["使用固定起始时间"]}, "width": 220}, {"advanced": true, "default": "false", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "bom", "kind": "bool", "label": "消息体前加 UTF-8 BOM（部分防火墙会带）", "options": [], "optionsFn": "", "placeholder": "", "presets": [], "row": "", "samples": {}, "section": "", "varGroups": [], "visible": {}, "width": 0}, {"advanced": true, "default": "10", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "preview_count", "kind": "text", "label": "预览生成条数（最多 100）", "options": [], "optionsFn": "", "placeholder": "", "presets": [], "row": "", "samples": {}, "section": "", "varGroups": [], "visible": {}, "width": 160}, {"advanced": true, "default": "0", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "chaos_truncate", "kind": "text", "label": "异常测试：随机截断比例（0-1）", "options": [], "optionsFn": "", "placeholder": "", "presets": [], "row": "chaos", "samples": {}, "section": "", "varGroups": [], "visible": {}, "width": 210}, {"advanced": true, "default": "0", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "chaos_bad_pri", "kind": "text", "label": "非法 PRI 比例（0-1）", "options": [], "optionsFn": "", "placeholder": "", "presets": [], "row": "chaos", "samples": {}, "section": "", "varGroups": [], "visible": {}, "width": 180}, {"advanced": true, "default": "0", "height": 0, "help": "", "hint": "", "inlineActions": [], "key": "chaos_non_standard", "kind": "text", "label": "非标准行比例（0-1）", "options": [], "optionsFn": "", "placeholder": "", "presets": [], "row": "chaos", "samples": {}, "section": "", "varGroups": [], "visible": {}, "width": 180}], "note": "粘贴一条现场报文可自动填充；确认目标地址与消息内容后即可发送。"}, "id": "send-form", "kind": "form", "title": "发送配置"}, {"id": "profiles", "kind": "profiles", "profiles": {"actions": [{"actionId": "start", "danger": false, "label": "启动", "loadEntry": true, "primary": true}, {"actionId": "probe", "danger": false, "label": "自检", "loadEntry": true, "primary": false}, {"actionId": "stop", "danger": false, "label": "停止", "primary": false}, {"actionId": "delete_profile", "danger": true, "label": "删除", "primary": false}], "empty": "（暂无配置档；点击「新建配置」填写并保存）", "newLabel": "新建配置"}, "title": "配置档"}, {"id": "send-log", "kind": "log", "logTitle": "运行 / 发送日志", "title": "运行 / 发送日志"}]}]};
+
+/* ===== Syslog 发送 F 仪器台：源码精确契约移植（逻辑层） ===== */
+const FORM_SPEC = TOOL_SCHEMA.pages[0].views.find(v => v.kind === 'form').form;
+const PROFILES_SPEC = TOOL_SCHEMA.pages[0].views.find(v => v.kind === 'profiles').profiles;
+const LOG_SPEC = TOOL_SCHEMA.pages[0].views.find(v => v.kind === 'log');
+const ALL_FIELDS = FORM_SPEC.fields.slice();
+// 源码约定：section 为空字符串表示继承上一个非空 Section（Row 同理按相邻同名聚合）
+let __lastSec = '';
+for (const f of ALL_FIELDS) { if (f.section) __lastSec = f.section; else f.section = __lastSec; }
+const FIELD_MAP = Object.fromEntries(ALL_FIELDS.map(f => [f.key, f]));
+
+const FMT_5424 = 'RFC 5424（推荐）';
+const FMT_3164 = 'RFC 3164（传统格式）';
+const FMT_RAW = '纯正文 Raw（无 syslog 头）';
+const FMT_TPL = '自定义整行模板';
+const STOP_CONT = '持续发送，直到手动停止';
+const STOP_COUNT = '按总条数停止';
+const STOP_DUR = '按时长停止';
+const TS_NOW = '使用发送时的当前时间';
+const TS_BODY = '按正文 time 字段回放';
+const TS_FIXED = '使用固定起始时间';
+
+const FAC_NAMES = ['kern','user','mail','daemon','auth','syslog','lpr','news','uucp','cron','authpriv','ftp','ntp','audit','alert','clock','local0','local1','local2','local3','local4','local5','local6','local7'];
+const SEV_NAMES = ['emerg','alert','crit','err','warning','notice','info','debug'];
+const SEV_COLORS = ['#FF4D00','#FF6A1A','#FF8C1A','#FF4D00','#C48A00','#5E7CE2','#4B9BFF','#2E8B57'];
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function pad(n,w=2){return String(n).padStart(w,'0')}
+function fmtClockTime(d){
+  const h=pad(d.getHours()),m=pad(d.getMinutes()),s=pad(d.getSeconds());
+  return `${h}:${m}:${s}`;
+}
+function fmtLocal(d){return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`}
+function nowHM(){const d=new Date();return `${fmtClockTime(d)}.${String(d.getMilliseconds()).padStart(3,'0').slice(0,2)}`}
+function tzOffsetStr(d){
+  const off=-d.getTimezoneOffset(),sign=off>=0?'+':'-',a=Math.abs(off);
+  return `${sign}${pad(Math.floor(a/60))}:${pad(a%60)}`;
+}
+function enumInt(v, def){let s=String(v==null?'':v).trim();const i=s.indexOf(' · ');if(i>0)s=s.slice(0,i);const j=s.search(/[ ·]/);if(j>0)s=s.slice(0,j);const n=parseInt(s.trim(),10);return Number.isNaN(n)?def:n}
+function normalizeFormat(v){const s=String(v||'').toLowerCase().trim();if(s.includes('5424'))return 'rfc5424';if(s.includes('3164'))return 'rfc3164';if(s.includes('raw')||s.includes('纯正文'))return 'raw';if(s.includes('自定义')||s.includes('template')||s.includes('custom'))return 'template';return 'rfc5424'}
+function formatLabel(t){return t==='rfc3164'?FMT_3164:t==='raw'?FMT_RAW:t==='template'?FMT_TPL:FMT_5424}
+function normalizeStop(v){const s=String(v||'');if(s.includes('条数')||s.toLowerCase()==='count')return 'count';if(s.includes('时长')||s.toLowerCase()==='duration')return 'duration';return 'continuous'}
+function stopLabel(m){return m==='count'?STOP_COUNT:m==='duration'?STOP_DUR:STOP_CONT}
+function normalizeTime(v){const s=String(v||'');if(s.includes('正文')||s.toLowerCase()==='body')return 'body';if(s.includes('固定')||s.toLowerCase()==='fixed')return 'fixed';return 'now'}
+function timeLabel(m){return m==='body'?TS_BODY:m==='fixed'?TS_FIXED:TS_NOW}
+function dashOr(v){const s=String(v==null?'':v).trim();return s===''?'-':s}
+function cleanNum(v){const n=Number(v);if(!Number.isFinite(n)||n===0)return '0';return String(Number(n.toFixed(2)))}
+function fmtIntDef(v,def){const n=parseInt(String(v),10);return Number.isNaN(n)||n<=0?String(def):String(n)}
+function isIntToken(s){return /^[+-]?\d+$/.test(String(s).trim())}
+function isWeightToken(s){const t=String(s).trim();if(!t)return false;const n=Number(t);return Number.isFinite(n)&&n>=0}
+
+function defaultsFromSchema(){
+  const d={};
+  for(const f of ALL_FIELDS){d[f.key]=f.default!=null?String(f.default):(f.kind==='bool'?'false':'')}
+  return d;
+}
+function fieldVisible(f,d){if(!f.visible)return true;for(const [k,list] of Object.entries(f.visible)){if(!Array.isArray(list)||!list.includes(String(d[k])))return false}return true}
+
+/* 精确对应 send_tool.go parseTemplates */
+function parseTemplates(s, defaultSev){
+  const out=[];
+  const lines=String(s||'').split('\n');
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i].replace(/\r$/,'').trim();
+    if(!line)continue;
+    const parts=line.split('|'),n=parts.length;
+    const item={lineNo:i+1,pattern:line,severity:defaultSev,weight:1};
+    if(n>=3&&isWeightToken(parts[n-1])&&isIntToken(parts[n-2])){
+      const sev=parseInt(parts[n-2].trim(),10);
+      if(sev<0||sev>7)return {items:out,error:`templates 第 ${i+1} 行 severity 需为 0-7 的整数: "${parts[n-2].trim()}"`};
+      const w=parseFloat(parts[n-1].trim());
+      item.pattern=parts.slice(0,n-2).join('|').trim();item.severity=sev;item.weight=w;
+    }else if(n>=2&&isIntToken(parts[n-1])){
+      const sev=parseInt(parts[n-1].trim(),10);
+      if(sev<0||sev>7)return {items:out,error:`templates 第 ${i+1} 行 severity 需为 0-7 的整数: "${parts[n-1].trim()}"`};
+      item.pattern=parts.slice(0,n-1).join('|').trim();item.severity=sev;
+    }
+    if(item.pattern==='')return {items:out,error:`templates 第 ${i+1} 行缺少消息内容`};
+    out.push(item);
+  }
+  if(out.length===0)return {items:out,error:'至少需要一条消息内容'};
+  return {items:out,error:null};
+}
+
+function parseFlexibleTime(s){
+  const t=String(s||'').trim();
+  if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}([+-]\d{2}:\d{2}|Z)/.test(t)){
+    const d=new Date(t);return Number.isNaN(d.getTime())?null:d;
+  }
+  const m=t.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/);
+  if(m){const d=new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]);return Number.isNaN(d.getTime())?null:d}
+  return null;
+}
+
+/* 精确对应 buildSendConfig：顺序与报错文案与源码一致 */
+function buildSendConfig(d){
+  const fail=(err,key)=>({ok:false,error:err,fieldKey:key});
+  const host=String(d.host||'').trim()||'127.0.0.1';
+  const portStr=String(d.port||'1514').trim();
+  if(!/^[+-]?\d+$/.test(portStr)||+portStr<=0||+portStr>65535)return fail('端口需为 1-65535 的整数','port');
+  const port=+portStr;
+  const transport=['udp','tcp','tls'].includes(String(d.transport)) ? String(d.transport) : 'udp';
+  const format=normalizeFormat(d.format);
+  const hostname=String(d.hostname||'').trim()||'mock-router-01';
+  const tag=String(d.tag||'').trim()||'mockd';
+  const facility=enumInt(d.facility,23);
+  if(facility<0||facility>23)return fail('facility 需为 0-23','facility');
+  const severity=enumInt(d.severity,6);
+  if(severity<0||severity>7)return fail('severity 需为 0-7','severity');
+  const rateStr=String(d.max_rate||'20').trim();
+  if(!/^[+-]?\d+$/.test(rateStr)||+rateStr<=0)return fail('速率上限需为正整数','max_rate');
+  const maxRate=+rateStr;
+  const durStr=String(d.duration||'0').trim(),cntStr=String(d.max_count||'0').trim();
+  let duration=Number(durStr);
+  if(durStr===''||!Number.isFinite(duration)||duration<0)return fail('持续秒数需为非负数（0 = 一直发送）','duration');
+  let maxCount=Number(cntStr);
+  if(cntStr===''||!Number.isInteger(maxCount)||maxCount<0)return fail('总条数需为非负整数','max_count');
+  const sm=normalizeStop(d.stop_mode);
+  if(d.stop_mode!=null&&String(d.stop_mode).trim()!==''){
+    if(sm==='count'){if(maxCount<=0)return fail('按总条数停止时需填写正整数条数','max_count');duration=0}
+    else if(sm==='duration'){if(duration<=0)return fail('按时长停止时需填写正数秒数','duration');maxCount=0}
+    else{duration=0;maxCount=0}
+  }else if(duration>0)maxCount=0;else if(maxCount>0)duration=0;
+
+  const tp=parseTemplates(d.templates,severity);
+  if(tp.error)return fail(tp.error,'templates');
+
+  const timeSource=normalizeTime(d.time_source);
+  const fixedTime=String(d.fixed_time||'').trim();
+  let fixedDate=null;
+  if(timeSource==='fixed'){
+    if(!fixedTime)return fail('使用固定起始时间时需填写时间（如 2024-09-10T19:14:55+08:00）','fixed_time');
+    fixedDate=parseFlexibleTime(fixedTime);
+    if(!fixedDate)return fail('固定时间格式无法识别：'+fixedTime,'fixed_time');
+  }
+  const chaos={truncate:0,badPri:0,nonStandard:0};
+  const ck=[['truncate',d.chaos_truncate],['bad_pri',d.chaos_bad_pri],['non_standard',d.chaos_non_standard]];
+  let sum=0;
+  for(const [k,raw] of ck){
+    const key='chaos_'+k,v=parseFloat(String(raw||'0').trim());
+    if(!Number.isFinite(v)||v<0||v>1)return fail(`异常比例 ${key} 需为 0-1 之间的小数`,key);
+    chaos[k==='bad_pri'?'badPri':k==='non_standard'?'nonStandard':'truncate']=v;sum+=v;
+  }
+  if(sum>1+1e-9)return fail(`异常比例之和需 ≤ 1（当前 ${sum.toFixed(2)}）`,'chaos_truncate');
+
+  return {ok:true,error:null,cfg:{
+    server:{host,port,transport,maxRate,duration,maxCount},
+    msg:{format,hostname,facility,severity,tag,procID:dashOr(d.procid),pid:String(d.pid3164||'').trim(),msgID:dashOr(d.msgid),sd:dashOr(d.sd),bom:String(d.bom)==='true'||d.bom===true,timeSource,fixedTime,fixedDate,headerTemplate:String(d.header_template||'')},
+    templates:tp.items,chaos,chaosSum:sum
+  }};
+}
+
+/* 预检清单：与 buildSendConfig 一致，拆成可视化检查项 */
+function runPreflight(d){
+  const items=[];
+  const port=+String(d.port||'').trim();
+  const okPort=/^[+-]?\d+$/.test(String(d.port||'').trim())&&port>0&&port<=65535;
+  items.push({ok:okPort,key:'port',text:okPort?`端口 ${port} 合法（1–65535）`:'端口需为 1-65535 的整数'});
+  const rate=+String(d.max_rate||'').trim();
+  const okRate=/^[+-]?\d+$/.test(String(d.max_rate||'').trim())&&rate>0;
+  items.push({ok:okRate,key:'max_rate',text:okRate?`速率 ${rate} 条/s（${rate>200?'已超 200，自动切 sent_batch 批量聚合':'逐条发送事件'}）`:'速率上限需为正整数'});
+  const sm=normalizeStop(d.stop_mode);
+  if(sm==='count'){
+    const c=+d.max_count;const ok=Number.isInteger(c)&&c>0&&c<=1e15;
+    items.push({ok,key:'max_count',text:ok?`总条数 ${c.toLocaleString()} 有效`:'按总条数停止时需填写正整数条数'});
+  }else if(sm==='duration'){
+    const du=+d.duration;const ok=Number.isFinite(du)&&du>0;
+    items.push({ok,key:'duration',text:ok?`时长 ${cleanNum(du)} 秒有效`:'按时长停止时需填写正数秒数'});
+  }else items.push({ok:true,key:'stop_mode',text:'持续发送，手动停止'});
+  const defSev=enumInt(d.severity,6),tp=parseTemplates(d.templates,defSev);
+  items.push({ok:!tp.error,key:'templates',text:tp.error?tp.error:`模板 ${tp.items.length} 行解析通过（含权重与级别后缀）`});
+  const ts=normalizeTime(d.time_source);
+  if(ts==='fixed'){
+    const ft=String(d.fixed_time||'').trim();const ok=ft!==''&&!!parseFlexibleTime(ft);
+    items.push({ok,key:'fixed_time',text:ok?'固定起始时间格式正确':(ft===''?'使用固定起始时间时需填写时间':'固定时间格式无法识别')});
+  }
+  const cs=[+d.chaos_truncate,+d.chaos_bad_pri,+d.chaos_non_standard];
+  const vals=cs.map(v=>Number.isFinite(v)?v:NaN);
+  const badRange=vals.some(v=>!Number.isFinite(v)||v<0||v>1);
+  const sum=vals.reduce((a,b)=>a+(Number.isFinite(b)?b:0),0);
+  items.push({ok:!badRange&&sum<=1+1e-9,key:badRange?['chaos_truncate','chaos_bad_pri','chaos_non_standard'].find((k,i)=>!Number.isFinite(vals[i])||vals[i]<0||vals[i]>1):'chaos_truncate',
+    text:badRange?'异常比例需各自为 0–1 的小数':(sum>1+1e-9?`异常比例之和需 ≤ 1（当前 ${sum.toFixed(2)}）`:`异常比例总和 ${sum.toFixed(2)}（正常流量占比 ${(Math.max(0,1-sum)*100).toFixed(0)}%）`)});
+  return items;
+}
+
+/* ===== 编码器与变量池（对齐 sender.go） ===== */
+const IF_NAMES = Array.from({length:32},(_,i)=>`eth-${i}`).concat(Array.from({length:24},(_,i)=>`Gi0/${i+1}`));
+const PORTS=[1,2,10,24,48];
+const BGP_STATES=['Established','Idle','Connect','Active'];
+const DOMAINS=['self.events.data.microsoft.com','www.baidu.com','mail.google.com','cdn.jsdelivr.net','api.weixin.qq.com','dns.google','github.com','update.microsoft.com','www.bing.com','npmjs.io'];
+const ZONES=['trust','untrust','dmz'];
+const pickRand=(arr,rnd)=>arr[Math.floor(rnd()*arr.length)];
+function randIP(rnd,internal){
+  if(internal){const nets=[[10,0,0],[172,16,0],[192,168,0]];const n=pickRand(nets,rnd);return `${n[0]}.${n[1]}.${n[2]}.${1+Math.floor(rnd()*254)}`}
+  return `${1+Math.floor(rnd()*223)}.${Math.floor(rnd()*256)}.${Math.floor(rnd()*256)}.${1+Math.floor(rnd()*254)}`;
+}
+function makeVars(seq,d,rnd){
+  const now=new Date();
+  const v = {
+    seq:String(seq),ts:`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
+    ifname:pickRand(IF_NAMES,rnd),port:String(pickRand(PORTS,rnd)),ip:randIP(rnd,false),bgpstate:pickRand(BGP_STATES,rnd),
+    hostname:String(d.hostname||'mock-router-01'),ip_src:randIP(rnd,true),ip_dst:randIP(rnd,false),
+    port_src:String(1024+Math.floor(rnd()*64512)),session_id:String(1000000+Math.floor(rnd()*9000000)),
+    domain:pickRand(DOMAINS,rnd),dns_type:pickRand(['A','AAAA','CNAME'],rnd),dns_rcode:pickRand(['0','3','5'],rnd),
+    action:pickRand(['permit','deny'],rnd),zone_src:pickRand(ZONES,rnd),zone_dst:pickRand(ZONES,rnd)
+  };
+  if(typeof S!=='undefined'&&S.customVars){
+    const base=Object.assign({},v);
+    for(const k of Object.keys(S.customVars)){
+      const raw=String(S.customVars[k]==null?'':S.customVars[k]);
+      const opts=raw.split('|');
+      const chosen=opts.length>1?opts[Math.floor(rnd()*opts.length)]:raw;
+      v[k]=renderVars(chosen,base);
+    }
+  }
+  return v;
+}
+function renderVars(pat,vars){return String(pat).replace(/\{(\w+)\}/g,(m,k)=>Object.prototype.hasOwnProperty.call(vars,k)?vars[k]:m)}
+function resolveTs(d,msg,seq,body){
+  const off=(seq-1)*1000;
+  const tsMode=msg.timeSource||'now';
+  if(tsMode==='body'){
+    const m=body.match(/(?:^|\s)time="?(\d{10})"?\b/);
+    if(m)return new Date(+m[1]*1000+off);
+  }else if(tsMode==='fixed'&&msg.fixedDate){
+    return new Date(msg.fixedDate.getTime()+off);
+  }
+  return new Date(Date.now()+off);
+}
+function ts5424(d,minPad){return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${minPad?pad(d.getMinutes()):d.getMinutes()}:${pad(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3,'0')}000${tzOffsetStr(d)}`}
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function ts3164(d,minPad){return `${MONTHS[d.getMonth()]} ${pad(d.getDate())} ${pad(d.getHours())}:${minPad?pad(d.getMinutes()):d.getMinutes()}:${pad(d.getSeconds())}`}
+function utf8Len(s){return new TextEncoder().encode(s).length}
+
+function encodePacket(msg,sev,seq,vars,body,tplStr){
+  const pri=msg.facility*8+sev,b=msg.bom?'\uFEFF'+body:body,now=resolveTs(vars.__draft||{},msg,seq,body);
+  if(msg.format==='raw')return b;
+  if(msg.format==='rfc3164'){
+    const tag=msg.pid.trim()!==''?`${msg.tag}[${msg.pid}]`:msg.tag;
+    return `<${pri}>${ts3164(now,false)} ${msg.hostname} ${tag}: ${b}`;
+  }
+  if(msg.format==='template'){
+    if(!msg.headerTemplate.trim())return encodePacket({...msg,format:'rfc5424'},sev,seq,vars,body,tplStr);
+    const repl={pri:String(pri),ver:'1',ts:ts5424(now,true),ts3164:ts3164(now,true),hostname:msg.hostname,app:msg.tag,procid:msg.procID,pid:msg.pid,msgid:msg.msgID,sd:msg.sd,body:b};
+    return msg.headerTemplate.replace(/\{(pri|ver|ts|ts3164|hostname|app|procid|pid|msgid|sd|body)\}/g,(m,k)=>repl[k]);
+  }
+  return `<${pri}>1 ${ts5424(now,false)} ${msg.hostname} ${msg.tag} ${msg.procID} ${msg.msgID} ${msg.sd} ${b}`;
+}
+
+function pickTemplateWeighted(items,rnd){
+  if(!items.length)return null;
+  if(items.length===1)return items[0];
+  let total=0;for(const t of items)total+=Math.max(0,t.weight);
+  if(total<=0)return items[Math.floor(rnd()*items.length)];
+  let r=rnd()*total;
+  for(const t of items){r-=Math.max(0,t.weight);if(r<=0)return t}
+  return items[items.length-1];
+}
+
+function generatePreview(d,count){
+  const b=buildSendConfig(d);
+  if(!b.ok)return {ok:false,error:b.error,items:[]};
+  let n=parseInt(d.preview_count,10);if(Number.isNaN(n)||n<=0)n=5;if(n>100)n=100;
+  const target=count||n;const cfg=b.cfg;
+  const seed=Date.now()%2147483647;let s=seed||12345;
+  const rnd=()=>{s=(s*16807)%2147483647;return (s-1)/2147483646};
+  const out=[];
+  for(let i=1;i<=target;i++){
+    const tm=pickTemplateWeighted(cfg.templates,rnd);
+    const sev=tm.severity;
+    const v=makeVars(i,d,rnd);
+    const body=renderVars(tm.pattern,v);
+    const line=encodePacket(cfg.msg,sev,i,v,body);
+    out.push({seq:i,severity:sev,bytes:utf8Len(line),line,body,tmplLine:tm.lineNo});
+  }
+  return {ok:true,items:out,count:target,truncated:target!==n};
+}
+
+/* ===== LoadEntry / 配置档序列化（对齐源码 851–899 行） ===== */
+function draftToStoredConfig(d){
+  const b=buildSendConfig(d);
+  if(!b.ok)return null;
+  const cfg=b.cfg;
+  const lines=cfg.templates.map(t=>t.weight!==1?`${t.pattern} | ${t.severity} | ${cleanNum(t.weight)}`:`${t.pattern} | ${t.severity}`).join('\n');
+  return {
+    name:String(d.name||'').trim(),host:cfg.server.host,port:String(cfg.server.port),transport:cfg.server.transport,
+    format:formatLabel(cfg.msg.format),hostname:cfg.msg.hostname,tag:cfg.msg.tag,procid:cfg.msg.procID,msgid:cfg.msg.msgID,sd:cfg.msg.sd,
+    pid3164:cfg.msg.pid,header_template:cfg.msg.headerTemplate,
+    facility:`${cfg.msg.facility} · ${FAC_NAMES[cfg.msg.facility]}`,severity:`${cfg.msg.severity} · ${SEV_NAMES[cfg.msg.severity]}`,
+    templates:lines,stop_mode:stopLabel(cfg.server.maxCount>0?'count':cfg.server.duration>0?'duration':'continuous'),
+    max_rate:String(cfg.server.maxRate),max_count:cfg.server.maxCount>0?String(cfg.server.maxCount):'100',duration:cfg.server.duration>0?cleanNum(cfg.server.duration):'0',
+    time_source:timeLabel(cfg.msg.timeSource),fixed_time:cfg.msg.fixedTime,bom:String(cfg.msg.bom),preview_count:'10',
+    chaos_truncate:cleanNum(cfg.chaos.truncate),chaos_bad_pri:cleanNum(cfg.chaos.badPri),chaos_non_standard:cleanNum(cfg.chaos.nonStandard)
+  };
+}
+function profileMeta(p){
+  const fmtTok=normalizeFormat(p.format);
+  const stop=normalizeStop(p.stop_mode)==='count'?`${fmtIntDef(p.max_count,100)} 条`:normalizeStop(p.stop_mode)==='duration'?`${cleanNum(p.duration)}s`:'持续';
+  return [p.transport,fmtTok,`${parseInt(p.max_rate,10)||0}/秒`,stop];
+}
+
+const S = {
+  mode:'detail',theme:'paper',draft:{},loadedProfile:'default',dirty:false,
+  profiles:[],nextProfileId:5,profileFilter:'',
+  advOpen:false,helpOpen:false,activeTab:'weight',
+  lastImport:null,lastProbe:null,previewItems:[],previewSelected:0,previewFrozen:false,
+  logs:[],maxLogs:2000,actionStatus:'就绪 · 主线程空闲',runningActs:new Set(),
+  run:{running:false,sent:0,seq:0,startedAt:0,elapsed:0,timer:null,logTickAt:0,profileName:''},
+  modal:null,cmdQuery:'',cmdSel:0,toolFilter:'',themeBeforeModal:'paper'
+};
+
+function seedProfiles(){
+  const base=defaultsFromSchema();
+  const mk=(over)=>{
+    const d={...base,...over};const p=draftToStoredConfig(d);return p||{...d};
+  };
+  S.profiles=[
+    {id:1,p:mk({name:'default'})},
+    {id:2,p:mk({name:'防火墙异常报文压测',host:'10.0.12.40',port:'514',transport:'tcp',format:FMT_3164,max_rate:'2000',chaos_truncate:'0.03',templates:'%FW-4-DENY: {action} {zone_src}->{zone_dst} src={ip_src}:{port_src} dst={ip_dst}:{port} | 4\ninterface {ifname} link down, port {port} | 3 | 1'})},
+    {id:3,p:mk({name:'安全审计回放',host:'127.0.0.1',port:'1514',transport:'tls',stop_mode:STOP_COUNT,max_count:'10000',max_rate:'50',templates:'sshd: authentication failed for user admin from {ip_src} port {port_src} | 4 | 3\nuser admin login failed from {ip} | 5 | 1'})},
+    {id:4,p:mk({name:'BGP 闪断风暴模拟',host:'10.0.8.15',port:'1514',transport:'udp',format:FMT_3164,stop_mode:STOP_DUR,duration:'30',max_rate:'200',templates:'BGP neighbor {ip} went to {bgpstate} | 6 | 3'})}
+  ];
+  S.draft=Object.assign({},S.profiles[0].p);
+  // 预置几条初始化日志（均为源码真实消息模板）
+  addLog('info','配置：目标 127.0.0.1:1514/udp 格式=rfc5424 hostname=mock-router-01 级别=6 速率≤20/s 停止=持续 模板=2 条');
+  addLog('ok','Syslog 发送已就绪：默认配置档 default 已载入，27 项参数完整可控');
+  addLog('info','提示：「预览报文」仅本地编码生成，不会发送也不注入异常；「自检」执行本机 UDP 自发自收');
+  S.previewItems=generatePreview(S.draft,5).items;
+}
+
+function addLog(level,text){
+  S.logs.push({level:level||'info',text:String(text)});
+  if(S.logs.length>S.maxLogs)S.logs.splice(0,S.logs.length-S.maxLogs);
+}
+function formatMetaNote(){
+  const c=buildSendConfig(S.draft);
+  return c.ok?`目标 ${c.cfg.server.host}:${c.cfg.server.port}/${c.cfg.server.transport} · 模板 ${c.cfg.templates.length} 行`:'参数待修正';
+}
+
+/* 现场报文解析回填（对齐 actionImportSample） */
+function parseSampleLocal(raw){
+  const src=String(raw||'');
+  const warnings=[];
+  let bom=false,s=src;
+  if(s.charCodeAt(0)===0xFEFF){bom=true;s=s.slice(1);warnings.push('报文包含 UTF-8 BOM，已自动识别并勾选 BOM 参数')}
+  let priMatch=s.match(/^<(\d{1,3})>/);
+  let pri=priMatch?parseInt(priMatch[1],10):null;
+  if(pri!=null&&(pri<0||pri>191))warnings.push(`PRI 值 ${pri} 超出常见范围，已按数值截断解析`);
+  let rest=priMatch?s.slice(priMatch[0].length):s;
+  let format='raw',hostname='',app='',pid='',procid='',msgid='',sd='-',body=rest,timePart='';
+  const months={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+  if(pri!=null){
+    const m5424=rest.match(/^1 (\S+) (\S+) (\S+) (\S+) (\S+) (\S+) ([\s\S]*)$/);
+    const m3164=rest.match(/^([A-Z][a-z]{2}\s+\d+\s+\d+:\d+:\d+)\s+(\S+)\s+([^\s:\[]+)(?:\[([^\]]*)\])?:\s*([\s\S]*)$/);
+    if(m5424){format='rfc5424';timePart=m5424[1];hostname=m5424[2];app=m5424[3];procid=m5424[4];msgid=m5424[5];sd=m5424[6];body=m5424[7]}
+    else if(m3164){format='rfc3164';timePart=m3164[1];hostname=m3164[2];app=m3164[3];pid=m3164[4]||'';body=m3164[5]}
+    else{warnings.push('报文带 PRI 头但未能匹配 RFC5424/RFC3164 时间戳结构，按 Raw 正文处理');}
+  }
+  const t=body.trim();
+  let kind='text',kindName='纯文本',fieldCount=0,biz='';
+  if(t.startsWith('{')){try{const obj=JSON.parse(t);kind='json';kindName='JSON';fieldCount=Object.keys(obj).length}catch{kind='text'}}
+  else if(t.startsWith('CEF:')){kind='cef';kindName='CEF';biz='安全事件';const mm=t.match(/[a-zA-Z_]+=/g);fieldCount=mm?mm.length:0}
+  else if(t.startsWith('LEEF:')){kind='leef';kindName='LEEF';biz='安全审计';const mm=t.match(/[a-zA-Z_]+=/g);fieldCount=mm?mm.length:0}
+  else {const kvM=t.match(/[\w.-]+=/g);if(kvM&&kvM.length>=2&&/(?:^|\s)[\w.-]+="?[^\s"=]+"?/.test(t)){kind='kv';kindName='键值对(KV)';fieldCount=kvM.length}}
+  const fill={templates:body,bom:String(bom)};
+  if(format!=='raw'&&pri!=null){
+    const fac=Math.floor(pri/8),sev=pri%8;
+    fill.format=formatLabel(format);fill.hostname=hostname||'mock-router-01';fill.tag=app||'mockd';
+    fill.facility=`${Math.min(23,Math.max(0,fac))} · ${FAC_NAMES[Math.min(23,Math.max(0,fac))]}`;
+    fill.severity=`${sev} · ${SEV_NAMES[sev]}`;
+    if(format==='rfc5424'){fill.procid=dashOr(procid);fill.msgid=dashOr(msgid);fill.sd=dashOr(sd)}else fill.pid3164=pid;
+  }
+  return {format,hostname,app,pid,facility:pri!=null?Math.floor(pri/8):null,severity:pri!=null?pri%8:null,body,kind,kindName,fieldCount,biz,bom,warnings,fill,timePart};
+}
+
+
+/* ===== Ops Field Replay Console 界面渲染层 ===== */
+function fieldVal(key){return S.draft[key]==null?'':String(S.draft[key])}
+
+function opFieldHTML(f, opts = {}) {
+  const val = fieldVal(f.key), vis = fieldVisible(f, S.draft);
+  const titleAttr = opts.title || (f.hint ? `${f.key} · ${f.hint}` : f.key);
+  let inner = '';
+  if (f.kind === 'enum') {
+    let optsL = (f.options || []).slice();
+    if (val && !optsL.includes(val)) optsL = [val].concat(optsL);
+    inner = `<select class="ctl" id="ctl-${f.key}" data-field-key="${f.key}" title="${esc(titleAttr)}">${optsL.map(o => `<option value="${esc(o)}" ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  } else if (f.kind === 'textarea') {
+    const h = opts.height || 72;
+    inner = `<textarea class="ctl" id="ctl-${f.key}" data-field-key="${f.key}" placeholder="${esc(f.placeholder || '')}" style="height:${h}px;min-height:${h}px" spellcheck="false">${esc(val)}</textarea>`;
+  } else if (f.kind === 'bool') {
+    inner = `<div style="display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:4px;background:var(--plate-2);border:1px solid var(--line)"><input type="checkbox" id="ctl-${f.key}" data-field-key="${f.key}" ${val === 'true' ? 'checked' : ''} style="accent-color:var(--accent);width:14px;height:14px;cursor:pointer;margin:0"><span data-bool-label="${f.key}" style="font-size:11.5px;color:var(--ink-2)">${val === 'true' ? 'true' : 'false'}</span></div>`;
+  } else {
+    inner = `<input class="ctl" id="ctl-${f.key}" data-field-key="${f.key}" type="text" value="${esc(val)}" placeholder="${esc(f.placeholder || '')}" autocomplete="off" spellcheck="false" title="${esc(titleAttr)}">`;
+  }
+  return `<div class="f-cell ${opts.span ? 'span2' : ''}" data-fwrap="${f.key}" data-hidden-field="${vis ? '0' : '1'}" style="${vis ? '' : 'display:none;'}">
+    <label class="f-lab" for="ctl-${f.key}" title="${esc(titleAttr)}">${opts.shortLabel || esc(f.label)}</label>
+    ${inner}
+  </div>`;
+}
+
+/* 权重编辑 / 变量样本（复用核心契约） */
+function isExplicitSev(it) {
+  const raw = fieldVal('templates').split('\n')[it.lineNo - 1] || '';
+  const p = raw.trim().split('|');
+  if (p.length >= 3 && isWeightToken(p[p.length - 1]) && isIntToken(p[p.length - 2])) return true;
+  if (p.length >= 2 && isIntToken(p[p.length - 1])) return true;
+  return false;
+}
+function applyTemplateItemSuffix(items, newIdx, newSevRaw, newWeightVal) {
+  const lines = fieldVal('templates').split('\n');
+  const item = items[newIdx]; if (!item) return;
+  let body = item.pattern;
+  let sev = newSevRaw !== undefined && newSevRaw !== '' ? String(newSevRaw) : String(item.severity);
+  let hasSev = (newSevRaw !== undefined && newSevRaw !== '') || (newSevRaw === undefined && isExplicitSev(item));
+  let weight = newWeightVal !== undefined ? String(newWeightVal) : cleanNum(item.weight);
+  if (newWeightVal !== undefined && (weight === '' || Number(weight) === 1) && !hasSev) { item.weight = 1; }
+  const wNum = parseFloat(weight); const wOut = Number.isFinite(wNum) ? cleanNum(wNum) : '1';
+  let suffix = '';
+  if (wOut !== '1') { suffix = ` | ${hasSev ? sev : item.severity} | ${wOut}`; }
+  else if (hasSev) { suffix = ` | ${sev}`; }
+  const newLine = body + suffix;
+  lines[item.lineNo - 1] = newLine;
+  const nl = lines.join('\n');
+  S.draft.templates = nl;
+  const ta = document.getElementById('ctl-templates'); if (ta) ta.value = nl;
+}
+function weightMatrixCalmHTML() {
+  const d = S.draft, tp = parseTemplates(d.templates, enumInt(d.severity, 6));
+  if (tp.error) return `<div style="padding:12px;font-size:12px;color:var(--err)">${esc(tp.error)}</div>`;
+  let total = 0; for (const t of tp.items) total += Math.max(0, t.weight);
+  const n = tp.items.length || 1;
+  const bars = tp.items.map((t, i) => `<div class="dist-seg" style="width:${total > 0 ? Math.max(0, t.weight) / total * 100 : 100 / n}%;background:${i === 0 ? 'var(--accent)' : '#5B606B'}"></div>`).join('');
+  const rows = tp.items.map((it, idx) => {
+    const pct = total > 0 ? Math.max(0, it.weight) / total * 100 : 100 / n, exp = isExplicitSev(it);
+    return `<div class="wm-row"><span class="wm-idx">L${it.lineNo}</span><span class="wm-pat" title="${esc(it.pattern)}">${esc(it.pattern)}</span>
+      <select class="wm-mini" data-wm-sev="${idx}"><option value="" ${!exp ? 'selected' : ''}>默认级别</option>${SEV_NAMES.map((nm, si) => `<option value="${si}" ${exp && it.severity === si ? 'selected' : ''}>${si} · ${nm}</option>`).join('')}</select>
+      <input class="wm-mini" data-wm-weight="${idx}" type="number" min="0" step="1" value="${esc(cleanNum(it.weight))}"><span class="wm-prob">${pct.toFixed(0)}%</span></div>`;
+  }).join('');
+  return `<div style="margin-bottom:6px"><div class="dist-bar">${bars}</div><div class="mono" style="font-size:10.5px;color:var(--ink-3)">权重和 ${cleanNum(total)} · ${n} 行</div></div>${rows}`;
+}
+function customVarsListHTML() {
+  const cv = S.customVars || {}, keys = Object.keys(cv);
+  if (!keys.length) return `<div style="font-size:11px;color:var(--ink-3);padding:4px 0">尚未添加自定义变量。添加后可点左侧 {变量} 标签直接插入到消息正文。</div>`;
+  return keys.map(k => `<div class="cv-row">
+    <button class="htok-btn cv-chip" data-cvtok="${esc(k)}" title="点击把 {${esc(k)}} 插入消息正文光标处">{${esc(k)}}</button>
+    <input class="ctl" data-cv-val="${esc(k)}" value="${esc(cv[k])}" placeholder="取值（支持固定值、a|b 多值随机或 {ip}/{seq} 引用）" spellcheck="false">
+    <button class="btn ghost sm" data-cv-del="${esc(k)}" title="删除该自定义变量">删除</button>
+  </div>`).join('');
+}
+function customVarsManagerHTML() {
+  return `<div class="cv-box">
+    <div class="cv-hd"><span class="cv-title">自定义变量</span><span class="cv-sub">模板里没有的 {变量} 配取值后才会被替换</span><span class="sp"></span><span class="mono" id="cvCount" style="font-size:10px;color:var(--ink-3)">${Object.keys(S.customVars || {}).length} 个</span></div>
+    <div class="cv-add-row">
+      <input class="ctl" id="cvNameInput" style="width:148px;flex:none" placeholder="变量名 如 tenant" spellcheck="false">
+      <input class="ctl" id="cvValInput" placeholder="取值：固定值 / a|b|c 随机 / {ip} 等内置引用" spellcheck="false">
+      <button class="btn sm primary" data-act="cv-add" style="height:30px;flex:none">添加</button>
+    </div>
+    <div id="cvList">${customVarsListHTML()}</div>
+  </div>`;
+}
+function samplePreviewVal() {
+  const lines = fieldVal('templates').split('\n'), samples = FIELD_MAP.templates.samples || {}, cv = S.customVars || {};
+  for (const raw of lines) {
+    const body = raw.replace(/\r$/, '').trim().split('|')[0].trim();
+    if (body) return body.replace(/\{(\w+)\}/g, (m, k) => Object.prototype.hasOwnProperty.call(cv, k) ? renderVars(String(cv[k]).split('|')[0], { seq: '1', hostname: d_hostnameSafe() }) : (Object.prototype.hasOwnProperty.call(samples, k) ? samples[k] : m));
+  }
+  return '';
+}
+function d_hostnameSafe() { return String(S.draft.hostname || 'host-01'); }
+
+/* ===== 字节工具：严格不改动任何字符 ===== */
+function rawLinesOf(str) {
+  if (str === null || str === undefined || str === '') return [];
+  const parts = String(str).split('\n'), out = [];
+  for (let i = 0; i < parts.length; i++) {
+    let ln = parts[i];
+    if (ln.endsWith('\r')) ln = ln.slice(0, -1);
+    if (i === parts.length - 1 && ln === '' && parts.length > 1) continue; // 末尾终止换行不当作空报文
+    out.push(ln);
+  }
+  return out;
+}
+const TE = new TextEncoder();
+function fnv1aHex(str) {
+  const b = TE.encode(str); let h = 0x811c9dc5;
+  for (let i = 0; i < b.length; i++) { h ^= b[i]; h = Math.imul(h, 16777619) >>> 0; }
+  return h.toString(16).toUpperCase().padStart(8, '0');
+}
+function hexPlainText(text) {
+  return hexDumpText(text).map(r => `${r.off}  ${r.hex}  ${r.ascii}`).join('\n');
+}
+function hexRowsHTML(text, maxBytes) {
+  const bytes = TE.encode(text), limit = maxBytes ? Math.min(bytes.length, maxBytes) : bytes.length, out = [];
+  for (let off = 0; off < limit; off += 16) {
+    const slice = Array.from(bytes.slice(off, Math.min(limit, off + 16)));
+    let cells = '';
+    for (let i = 0; i < 16; i++) {
+      const b = slice[i];
+      cells += b !== undefined ? `<span class="hx-b ${i === 7 ? 'sp8' : ''}">${b.toString(16).toUpperCase().padStart(2, '0')}</span>` : '<span class="hx-b empty"></span>';
+    }
+    const ascii = slice.map(b => (b >= 32 && b <= 126) ? String.fromCharCode(b) : '.').join('');
+    out.push(`<div class="hx-row"><span class="hx-off">${off.toString(16).toUpperCase().padStart(6, '0')}</span>${cells}<span class="hx-a">${esc(ascii)}</span></div>`);
+  }
+  return out.join('') || '<div style="color:var(--bezel-dim)">—</div>';
+}
+/* 分段比例尺：按真实 UTF-8 字节宽展示各段占比 */
+function segmentScaleHTML(text) {
+  const segs = [];
+  const m = String(text || '').match(/^(<\d+>1 )(\S+)( )(\S+)( )(\S+)( )(\S+)( )(\S+)( )(\S+)( )([\s\S]*)$/);
+  if (m) {
+    segs.push(['PRI', m[1], '#FF4D00'], ['TS', m[2], '#2B2E35'], ['HOST', m[4], '#3E4752'], ['APP', m[6], '#5A6572'], ['PID', m[8], '#7B8794'], ['MID', m[10], '#9AA4B0'], ['SD', m[12], '#C3CBD4'], ['BODY', m[14], '#1E8E5A']);
+  } else if (text) {
+    const m3 = String(text).match(/^(<\d+>)([^ ]+ [^ ]+ [^ ]+ )(\S+) ([^:]+): ([\s\S]*)$/);
+    if (m3) segs.push(['PRI', m3[1], '#FF4D00'], ['TS', m3[2], '#2B2E35'], ['HOST', m3[3], '#3E4752'], ['TAG', m3[4], '#5A6572'], ['BODY', m3[5], '#1E8E5A']);
+    else segs.push(['BODY', String(text), '#1E8E5A']);
+  }
+  const tot = Math.max(1, segs.reduce((a, s) => a + utf8Len(s[1]), 0));
+  const bar = segs.map(s => `<div style="width:${utf8Len(s[1]) / tot * 100}%;background:${s[2]}" title="${s[0]}: ${utf8Len(s[1])} B"></div>`).join('');
+  const labs = segs.map(s => `<span style="flex:none;font:9.5px var(--mono);color:var(--ink-3)" title="${esc(s[1].slice(0, 80))}">${s[0]} ${utf8Len(s[1])}B</span>`).join('<span style="color:var(--line-2)">·</span>');
+  return `<div class="seg-scale-bar">${bar}</div><div style="display:flex;gap:5px;align-items:center;overflow:hidden;white-space:nowrap;margin-top:4px">${labs}</div>`;
+}
+/* 左侧字段提取表（只读，不改动报文） */
+function kvExtractHTML() {
+  const raw = String(S.draft.sample_raw || '');
+  if (!raw.trim()) return '<div style="padding:12px;color:var(--ink-3);font-size:11.5px">粘贴报文后自动提取头部字段与正文 KV</div>';
+  const ps = S.parsed || parseSampleLocal(raw);
+  const rows = [];
+  if (ps.facility != null && ps.severity != null) {
+    const pri = ps.facility * 8 + ps.severity;
+    rows.push(['PRI', `${pri} (${ps.facility}×8+${ps.severity})`]);
+  }
+  if (ps.timePart) rows.push(['TIME', ps.timePart]);
+  if (ps.hostname) rows.push(['HOST', ps.hostname]);
+  if (ps.app) rows.push(['APP/TAG', ps.app + (ps.pid ? `[${ps.pid}]` : '')]);
+  const kvRe = /([\w.-]+)=("[^"]*"|\S+)/g;
+  const bodySrc = ps.body || '';
+  let m, n = 0;
+  // 只扫到第 20 个匹配即停止，不遍历剩余几万字段
+  while (n < 20 && (m = kvRe.exec(bodySrc)) !== null) { rows.push([m[1], m[2]]); n++; }
+  if (!n && bodySrc) rows.push(['BODY', bodySrc.length > 64 ? bodySrc.slice(0, 64) + '…' : bodySrc]);
+  let html = rows.map(([k, v]) => `<div class="kv-ex-row"><span class="kv-ex-k">${esc(k)}</span><span class="kv-ex-v" title="${esc(v.length > 120 ? v.slice(0, 120) + '…' : v)}">${esc(v.length > 120 ? v.slice(0, 120) + '…' : v)}</span></div>`).join('');
+  if (ps.fieldCount > n) html += `<div style="padding:5px 0;font:10.5px var(--mono);color:var(--ink-3)">… 共约 ${ps.fieldCount.toLocaleString()} 个字段，其余已折叠不渲染</div>`;
+  return html;
+}
+function hexDumpText(text, maxBytes) {
+  const bytes = TE.encode(text), limit = maxBytes ? Math.min(bytes.length, maxBytes) : bytes.length;
+  const lines = [];
+  for (let off = 0; off < limit; off += 16) {
+    const slice = bytes.slice(off, Math.min(limit, off + 16));
+    const hexL = Array.from(slice.slice(0, 8)).map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ').padEnd(23, ' ');
+    const hexR = Array.from(slice.slice(8)).map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ').padEnd(23, ' ');
+    const ascii = Array.from(slice).map(b => (b >= 32 && b <= 126) ? String.fromCharCode(b) : '.').join('');
+    lines.push({ off: off.toString(16).toUpperCase().padStart(6, '0'), hex: hexL + '  ' + hexR, ascii });
+  }
+  return lines;
+}
+
+/* 待发报文：raw 模式恒等于原始行字节，绝不重编码 */
+function currentRawPayload() {
+  const lines = rawLinesOf(S.draft.sample_raw || '');
+  if (!lines.length) return { ok: false, text: '', bytes: 0, hash: '--------', count: 0, idx: 0 };
+  const idx = Math.min(Math.max(0, S.rawLineIdx || 0), lines.length - 1);
+  S.rawLineIdx = idx;
+  const text = lines[idx];
+  return { ok: true, text, bytes: utf8Len(text), hash: fnv1aHex(text), count: lines.length, idx, allLines: lines };
+}
+function refreshRegenSnapshot() {
+  const b = buildSendConfig(S.draft);
+  if (!b.ok) { S.regenSnapshot = { ok: false, error: b.error, text: '', bytes: 0, hash: '--------' }; return; }
+  let seed = 42; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const tm = b.cfg.templates[0];
+  const v = makeVars(1, S.draft, rnd);
+  const body = renderVars(tm.pattern, v);
+  const line = encodePacket(b.cfg.msg, tm.severity, 1, v, body);
+  S.regenSnapshot = { ok: true, text: line, bytes: utf8Len(line), hash: fnv1aHex(line), sev: tm.severity, pattern: tm.pattern };
+}
+function currentFinalPayload() {
+  if (S.sendMode === 'regen') {
+    if (!S.regenSnapshot) refreshRegenSnapshot();
+    return Object.assign({ count: 1, idx: 0 }, S.regenSnapshot);
+  }
+  return currentRawPayload();
+}
+
+/* 解析读数（默认全部直接摆在眼前） */
+function parsedTelemetry() {
+  const raw = String(S.draft.sample_raw || '');
+  const ps = S.parsed || parseSampleLocal(raw);
+  const fmtKey = raw.trim() ? ps.format : normalizeFormat(S.draft.format);
+  const fmtName = fmtKey === 'rfc5424' ? 'RFC 5424' : fmtKey === 'rfc3164' ? 'RFC 3164' : fmtKey === 'raw' ? 'Raw / 纯文本' : fmtKey;
+  const pri = ps.priVal !== undefined ? ps.priVal : (raw.trim() ? (ps.severity != null && ps.facility != null ? ps.facility * 8 + ps.severity : null) : null);
+  // parseSampleLocal 返回 facility 与 severity（PRI 头存在时）
+  const hasPri = ps.facility != null && ps.severity != null && raw.trim() !== '';
+  const priNum = hasPri ? (ps.facility * 8 + ps.severity) : null;
+  const facIdx = hasPri ? Math.min(23, Math.max(0, Math.floor(priNum / 8))) : enumInt(S.draft.facility, 23);
+  const sevIdx = hasPri ? (priNum % 8) : enumInt(S.draft.severity, 6);
+  const host = hasPri && ps.hostname ? ps.hostname : (fmtKey === 'raw' ? '—（无头）' : S.draft.hostname || '—');
+  const app = hasPri && ps.app ? ps.app : (fmtKey === 'raw' ? '—（无头）' : S.draft.tag || '—');
+  const lines = rawLinesOf(raw);
+  const procid = fmtKey === 'rfc5424' ? (S.draft.procid || '-') : '—';
+  const msgid = fmtKey === 'rfc5424' ? (S.draft.msgid || '-') : '—';
+  const sd = fmtKey === 'rfc5424' ? (S.draft.sd || '-') : '—';
+  return {
+    fmtName, priNum, hasPri, facIdx, sevIdx, host, app, procid, msgid, sd,
+    kind: raw.trim() ? (ps.kindName + (ps.fieldCount ? ` · ${ps.fieldCount}字段` : '')) : '等待粘贴',
+    bom: raw.charCodeAt(0) === 0xFEFF || String(S.draft.bom) === 'true' ? '有 BOM' : '无',
+    warnings: (ps.warnings || []).slice(), linesCount: lines.length,
+    bodyPreview: ps.body || ''
+  };
+}
+
+function parityBezelHTML() {
+  const fin = currentFinalPayload();
+  const rawFirst = rawLinesOf(S.draft.sample_raw || '')[0] || '';
+  const rawHash = rawFirst ? fnv1aHex(rawFirst) : '--------';
+  const rawB = rawFirst ? utf8Len(rawFirst) : 0;
+  const rawMode = S.sendMode === 'raw';
+  const chaosSum = (+S.draft.chaos_truncate || 0) + (+S.draft.chaos_bad_pri || 0) + (+S.draft.chaos_non_standard || 0);
+  const identical = rawMode && fin.ok && chaosSum === 0;
+  const badgeCls = identical ? '' : 'regen';
+  const badgeTxt = !fin.ok ? 'WAITING INPUT' : identical ? 'BYTE-IDENTICAL' : 'HEADER REBUILD';
+  return `<div class="pb-top"><span class="pb-lab">BYTE PARITY · 字节一致性</span><span class="pb-badge ${badgeCls}">${badgeTxt}</span></div>
+    <div class="pb-row"><span>原始行 0 字节</span><span class="pb-hash">${rawB} B · FNV ${rawHash}</span></div>
+    <div class="pb-row"><span>当前待发报文</span><span class="pb-hash">${fin.bytes} B · FNV ${fin.hash}</span></div>
+    <div class="pb-foot"><span>${identical ? '头 / BOM / 正文未做任何重编码' : (rawMode && chaosSum > 0 ? '原样模式 + 故障注入扰动中' : '将重新生成报文头（时间戳等更新）')}</span><span class="mono">${S.draft.transport.toUpperCase() === 'UDP' ? 'UDP 无尾换行' : S.draft.transport.toUpperCase() + ' +0A'}</span></div>`;
+}
+
+const HTPL_DEF_5424 = '<{pri}>1 {ts} {hostname} {app} {procid} {msgid} {sd} {body}';
+const HTPL_DEF_3164 = '<{pri}> {ts3164} {hostname} {app}[{pid}]: {body}';
+const HTPL_TOKS = [
+  ['{pri}', 'PRI 数值，如 190'], ['{ts}', 'RFC5424 时间戳'], ['{ts3164}', 'BSD 时间（无年份毫秒）'],
+  ['{hostname}', '主机名 hostname'], ['{app}', '应用名 tag'], ['{procid}', '进程号 PROCID（5424）'],
+  ['{pid}', 'PID（3164，可用 tag[pid] 拼法）'], ['{msgid}', 'MSGID'], ['{sd}', 'STRUCTURED-DATA'], ['{body}', '消息正文 templates']
+];
+
+function htplEditorHTML() {
+  const d = S.draft;
+  const vis = fieldVisible(FIELD_MAP.header_template, d);
+  const toks = HTPL_TOKS.map(([t, desc]) => `<button class="htok-btn" data-htok="${esc(t)}" title="点击插入到光标处 · ${esc(desc)}">${esc(t)}</button>`).join('');
+  return `<div class="htpl-box" id="htplEditorBox" style="display:${vis ? 'block' : 'none'}">
+    <div class="ht-hd">
+      <span class="ht-title">自定义整行模板</span>
+      <span class="ht-sub">把默认字段一键放进输入框，再按需在光标处插入占位符</span>
+      <span class="sp"></span>
+      <button class="btn sm primary" data-act="htpl-default-5424" title="填入 RFC5424 默认整行模板">填入默认字段模板</button>
+      <button class="btn ghost sm" data-act="htpl-default-3164" title="填入 RFC3164 风格的模板">3164 样式</button>
+      <button class="btn ghost sm" data-act="htpl-from-raw" title="把左侧当前这条原始报文原文复制进模板输入框，方便直接改">复制当前原始报文</button>
+      <button class="btn ghost sm" data-act="htpl-clear" title="清空模板（留空时自动按 RFC5424 编码）">清空</button>
+    </div>
+    <div class="ht-tokens"><span class="ht-tk-lab">点按插入占位：</span>${toks}</div>
+    ${opFieldHTML(FIELD_MAP.header_template, { height: 64, shortLabel: '模板内容 header_template' })}
+    <div class="ht-foot">
+      <span>提示：{body} 来自下方「消息内容 templates」，可用模板变量；{ver} 占位同样支持。</span><span class="sp"></span>
+      <button class="btn-txt" data-act="open-tune">编辑消息正文 templates ›</button>
+    </div>
+    <div class="ht-warn" id="htplRawWarn" style="display:${S.sendMode === 'raw' ? 'flex' : 'none'}">
+      <span>当前为「原样字节」发送，整行模板不会生效，仍发送粘贴原文。</span><span class="sp"></span>
+      <button class="btn sm" data-act="htpl-apply-regen">切换为按模板重新生成</button>
+    </div>
+  </div>`;
+}
+
+function renderOpsDetailHTML() {
+  const d = S.draft;
+  const f = k => FIELD_MAP[k];
+  const demoRaw = S.demoRawSample || '<190>1 2026-12-24T10:21:33.123456+08:00 core-fw-02 filterd 4821 FW-FLOW [fw@48577 src="10.0.12.8" dst="203.0.113.66" dpt="443"] interface eth-7 blocked TCP handshake action=drop session=88231';
+  S.demoRawSample = demoRaw;
+  return `<div class="bench-grid">
+    <!-- 左栏 01：原始报文源（只粘贴与看提取字段） -->
+    <section class="plate" id="colSource">
+      <div class="plate-hd"><span class="sec-idx">01</span><span class="plate-title">原始报文源</span><span class="plate-sub">INGRESS</span><span class="sp"></span>
+        <label class="mono" style="font-size:10.5px;color:var(--ink-2);display:inline-flex;align-items:center;gap:5px;cursor:pointer" title="粘贴报文后本地自动解析，无需点击">
+          <input type="checkbox" id="autoParseChk" ${S.autoParse ? 'checked' : ''} style="accent-color:var(--accent);margin:0">粘贴即解析</label>
+      </div>
+      <div class="plate-bd">
+        <div class="f-cell fw-flex" data-fwrap="sample_raw" data-hidden-field="0" style="flex:1.15;min-height:180px">
+          <div class="ta-wrap"><textarea class="ta-raw" id="ctl-sample_raw" data-field-key="sample_raw" placeholder="Ctrl+V 直接粘贴现场 Syslog 报文（支持多条换行）。&#10;粘贴即本地解析，不发出任何网络包。" spellcheck="false">${esc(d.sample_raw)}</textarea></div>
+        </div>
+        <div class="parse-status"><span class="led ${S.draft.sample_raw ? 'ok' : ''}" id="parseLed"></span><span id="parseStatusTxt">${S.draft.sample_raw ? '本地解析完成' : '等待粘贴报文'}</span><span class="sp"></span><span class="mono" id="parseMs" style="font-size:10.5px;color:var(--ink-3)">${S.lastParseMs ? S.lastParseMs + ' ms' : '0.00 ms'}</span></div>
+        <div class="src-actions">
+          <button class="btn sm" data-act="reparse" title="手动按当前文本重新解析并回填">重新解析</button>
+          <button class="btn ghost sm" data-act="fill-demo" title="填入一条示例报文并立即解析">填入示例</button>
+          <span class="sp"></span>
+          <button class="btn-txt" data-inline-action="import_sample" title="源码内联动作：解析并填充">解析并填充</button>
+        </div>
+        <div style="flex:1;min-height:120px;border:1px solid var(--line);border-radius:5px;background:var(--card);display:flex;flex-direction:column;overflow:hidden">
+          <div class="op-sub-hd" style="height:27px;margin:0;padding:0 9px;display:flex;align-items:center;background:var(--plate-2);border-bottom:1px solid var(--line)"><span>字段与 KV 提取</span><span>最多预览前 20 项</span></div>
+          <div id="kvExtractBox" style="flex:1;overflow:auto;padding:4px 9px"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右侧融合大面板 02：格式配置 + 发送数据 + 发送控制 -->
+    <section class="plate" id="colDispatch">
+      <div class="plate-hd"><span class="sec-idx">02</span><span class="plate-title">数据与发送</span><span class="plate-sub">FORMAT · PAYLOAD · DISPATCH</span><span class="sp"></span><span class="mono" id="armBadge" style="font-size:10px;color:var(--ink-3)">STANDBY</span></div>
+      <div class="merged-body">
+
+        <!-- 需要动手的配置集中成一条显眼配置带，其余全部默认 -->
+        <div class="cfg-strip">
+          <div class="cs-title-row"><span class="cs-title">发送配置</span><span class="cs-hint">已填好默认值，通常只核对目标地址、端口与格式即可直接发送</span></div>
+          <div class="cs-grid">
+            ${opFieldHTML(f('host'), { shortLabel: '目标地址 host' })}
+            ${opFieldHTML(f('port'), { shortLabel: '端口 port' })}
+            ${opFieldHTML(f('transport'), { shortLabel: '协议 transport' })}
+            ${opFieldHTML(f('format'), { shortLabel: '格式设置 format' })}
+            ${opFieldHTML(f('name'), { shortLabel: '配置名称 name' })}
+          </div>
+          <div class="cs-subrow">
+            <div class="cs-mode-box">
+              <div class="rocker" role="radiogroup" aria-label="发送字节语义">
+                <button class="rk-opt ${S.sendMode === 'raw' ? 'active' : ''}" data-send-mode="raw">原样字节（默认）</button>
+                <button class="rk-opt ${S.sendMode === 'regen' ? 'active' : ''}" data-send-mode="regen">按解析结果重新生成</button>
+              </div>
+              <div class="rk-note" id="modeNote" style="margin-top:5px;font-size:10.5px">${S.sendMode === 'raw' ? '除目标与端口外，头 / BOM / 正文一字不动' : '将重新生成报文头（按当前时间源与头部参数编码）'}</div>
+            </div>
+            <div class="cs-pace-box">
+              <span class="sp"></span>
+              <div style="width:192px">${opFieldHTML(f('stop_mode'), { shortLabel: '停止方式' })}</div>
+              <div id="condStopRow" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:196px">
+                ${opFieldHTML(f('max_count'), { shortLabel: '总条数' })}
+                ${opFieldHTML(f('duration'), { shortLabel: '秒数' })}
+              </div>
+              <div class="f-cell maxrate-cell" data-fwrap="max_rate" data-hidden-field="0" style="width:236px">
+                <label class="f-lab" for="ctl-max_rate">速率上限 /s</label>
+                <div style="display:flex;gap:4px;align-items:center">
+                  <input class="ctl mono" id="ctl-max_rate" data-field-key="max_rate" value="${esc(d.max_rate)}" style="width:58px;flex:none">
+                  <button class="rchip ${d.max_rate === '20' ? 'active' : ''}" style="height:30px;margin:0" data-rate="20">20</button><button class="rchip ${d.max_rate === '200' ? 'active' : ''}" style="height:30px;margin:0" data-rate="200">200</button><button class="rchip ${d.max_rate === '1000' ? 'active' : ''}" style="height:30px;margin:0" data-rate="1000">1k</button><button class="rchip ${d.max_rate === '5000' ? 'active' : ''}" style="height:30px;margin:0" data-rate="5000">5k</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        ${htplEditorHTML()}
+
+        <!-- 多看：发送的数据占据主视觉 -->
+        <div class="merged-data">
+          <div class="ps-hd">
+            <span class="ps-title">发送的数据</span>
+            <div class="line-pager" id="rawPager"><button data-act="line-prev" title="上一条原始报文">‹</button><span id="linePos">1 / 1</span><button data-act="line-next" title="下一条原始报文">›</button></div>
+            <span id="kvFormat" style="margin-left:4px"><span class="fmt-pill">RFC 5424</span></span>
+            <span class="sp"></span>
+            <span class="mono" id="finalByteMeta" style="font-size:11px;color:var(--ink-3)">0 B</span>
+            <button class="btn ghost sm" style="height:26px;padding:0 10px;font-size:11.5px" data-act="copy-payload">复制原文</button>
+          </div>
+          <div class="payload-line hero-payload merged-hero ${S.sendMode === 'regen' ? 'regen' : ''}" id="payloadLine">尚未输入报文</div>
+          <div id="segScaleBox" style="margin-top:7px"></div>
+          <div class="meta-inline">
+            <span>正文 <b id="kvKind">—</b></span><i>·</i>
+            <span><b id="kvFacSev">—</b></span><i>·</i>
+            <span>BOM <b id="kvBom">无</b></span><i>·</i>
+            <span>共 <b id="kvLines">0</b></span><i>·</i>
+            <span>主机 <b class="link" id="kvHost" data-copy-hover="1">—</b></span><i>·</i>
+            <span>应用 <b class="link" id="kvApp" data-copy-hover="1">—</b></span><i>·</i>
+            <span>PROCID <b id="kvProcid">—</b></span><i>·</i>
+            <span>MSGID <b id="kvMsgid">—</b></span>
+          </div>
+        </div>
+
+        <div class="tune-bar ${S.tuneOpen ? 'open' : ''}" id="tuneBar" data-act="toggle-tune">
+          <span class="tune-arrow">▸</span><b style="font-size:11.5px">微调</b><span style="font-size:11px;color:var(--ink-3)">改主机 / 应用 / Facility / Severity / 正文（默认不用动）</span><span class="sp"></span><span class="mono" id="tuneDirtyTag" style="font-size:10.5px;color:var(--warn);display:none">● 有未应用微调</span>
+        </div>
+        <div class="tune-panel" id="tunePanel" ${S.tuneOpen ? '' : 'hidden'}>
+          <div class="tune-notice" id="tuneNotice" ${(S.tuneDirty && S.sendMode === 'raw') ? '' : 'hidden'}>
+            <span style="flex:1">当前为「原样字节」发送，微调字段不会改动原报文。是否应用微调？</span>
+            <button class="btn sm primary" data-act="apply-tune-regen">应用微调并重新生成</button>
+            <button class="btn ghost sm" data-act="reset-tune">撤销微调</button>
+          </div>
+          ${opFieldHTML(f('hostname'), { shortLabel: '主机 hostname' })}
+          ${opFieldHTML(f('tag'), { shortLabel: '应用 tag' })}
+          ${opFieldHTML(f('facility'), { shortLabel: 'Facility' })}
+          ${opFieldHTML(f('severity'), { shortLabel: '默认级别 severity' })}
+          ${opFieldHTML(f('templates'), { span: true, height: 54, shortLabel: f('templates').label })}
+        </div>
+
+        <details class="ledger-fold" id="ledgerFold">
+          <summary><span>最近回放批次</span><span class="lf-sub">本机写入记录 · 展开可一键按原参数重发</span></summary>
+          <div id="txLedger" style="max-height:88px;overflow:auto;border-top:1px solid var(--line)"></div>
+        </details>
+
+      </div>
+      <div class="merged-footer">
+        <button class="btn ghost" data-inline-action="preview">预览报文</button>
+        <span id="ctaSubState" style="font-size:11px;color:var(--ink-3)">核对无误后可直接开始发送</span>
+        <span class="sp"></span>
+        <div class="action-deck">
+          <button class="btn primary" data-form-action="start" id="btn-start">开始发送</button>
+          <button class="btn" data-form-action="stop" id="btn-stop">停止</button>
+          <button class="btn ghost" data-form-action="save_profile" id="btn-save">保存配置档</button>
+          <button class="btn ghost" data-form-action="delete_profile" id="btn-delete">删除配置档</button>
+          <button class="btn" data-form-action="probe" id="btn-probe">自检</button>
+        </div>
+      </div>
+    </section>
+  </div>`;
+}
+
+function renderOpsOverlaysHTML() {
+  const f = k => FIELD_MAP[k];
+  const vars = (f('templates').varGroups || []).map(g => `<div style="margin-bottom:6px"><div class="mono" style="font-size:10px;color:var(--ink-3);margin-bottom:4px">${esc(g.label)}</div><div class="tok-wrap">${g.tokens.map(t => `<button class="tok-btn" data-token="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`).join('');
+  const presets = (f('templates').presets || []).map(p => `<option value="${esc(p.label)}">${esc(p.label)}</option>`).join('');
+  return `
+  <div class="drawer" id="fullCfgDrawer">
+    <div class="dr-hd"><span class="dr-title">完整配置</span><span class="dr-sub">全部专业参数集中在此 · 不叫高级模式</span><span class="sp"></span><button class="btn ghost sm" data-act="close-overlays">关闭 ESC</button></div>
+    <div class="dr-body">
+      <div class="cfg-sec">
+        <div class="cfg-sec-t"><span class="sec-idx">A</span>头部字段覆盖（参与「按解析结果重新生成」编码）</div>
+        <div class="cfg-grid">
+          ${opFieldHTML(f('procid'))}${opFieldHTML(f('msgid'))}
+          ${opFieldHTML(f('sd'), { span: true })}
+          ${opFieldHTML(f('pid3164'), { shortLabel: 'RFC3164 进程号 pid3164' })}
+        </div>
+      </div>
+      <div class="cfg-sec">
+        <div class="cfg-sec-t"><span class="sec-idx">B</span>时间来源、编码与预览</div>
+        <div class="cfg-grid">
+          ${opFieldHTML(f('time_source'), { span: true })}
+          ${opFieldHTML(f('fixed_time'), { span: true })}
+          ${opFieldHTML(f('preview_count'))}
+          ${opFieldHTML(f('bom'))}
+        </div>
+      </div>
+      <div class="cfg-sec">
+        <div class="cfg-sec-t"><span class="sec-idx">C</span>故障注入（默认 0 = 不注入、不改动字节）</div>
+        <div class="cfg-grid">
+          ${opFieldHTML(f('chaos_truncate'))}${opFieldHTML(f('chaos_bad_pri'))}
+          ${opFieldHTML(f('chaos_non_standard'), { span: true })}
+        </div>
+        <div id="chaosSumBox" style="margin-top:8px;font:11px var(--mono);color:var(--ink-2)"></div>
+      </div>
+      <div class="cfg-sec">
+        <div class="cfg-sec-t"><span class="sec-idx">D</span>模板变量、常用场景与权重（作用于正文模板）</div>
+        ${vars}
+        ${customVarsManagerHTML()}
+        <div style="display:flex;gap:8px;align-items:center;margin:8px 0">
+          <select id="presetSelect" class="ctl" style="flex:1"><option value="插入常用场景示例…">插入常用场景示例…</option>${presets}</select>
+          <button class="btn sm" data-act="toggle-wm" id="wmToggleBtn">权重编辑</button>
+        </div>
+        <div id="wmBox" style="display:none;margin:8px 0"></div>
+        <div style="display:flex;align-items:center;gap:8px;padding:7px 9px;background:var(--plate-2);border-radius:4px;border:1px solid var(--line);margin-top:8px">
+          <span class="mono" style="font-size:10px;color:var(--ink-3)">示例</span><span class="mono" id="samplePreviewText" style="font-size:11px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span><span class="mono" id="tmplCount" style="font-size:10px;color:var(--ink-3)"></span>
+        </div>
+        <details style="margin-top:9px"><summary style="font-size:11.5px;color:var(--ink-2);cursor:pointer">模板写法与级别说明（原文）</summary><div class="help-pre" style="margin-top:6px">${esc(f('templates').help)}</div></details>
+      </div>
+    </div>
+  </div>
+
+  <div class="drawer" id="previewDrawer">
+    <div class="dr-hd"><span class="dr-title">报文预览</span><span class="dr-sub" id="pvSub">仅本地编码，不发送</span><span class="sp"></span><button class="btn ghost sm" data-act="toggle-logs">查看日志</button><button class="btn ghost sm" data-act="close-overlays">关闭</button></div>
+    <div class="dr-body" id="previewBodyInner"></div>
+  </div>
+
+  <div class="modal-scrim" id="probeModal" style="display:none"><div class="modal-box" style="width:500px">
+    <div class="dr-hd"><span class="dr-title">本机回环自检</span><span class="sp"></span><button class="btn ghost sm" data-act="close-overlays">关闭</button></div>
+    <div class="dr-body" id="probeModalBody"></div>
+  </div></div>
+
+  <div class="modal-scrim" id="scriptModal" style="display:none"><div class="modal-box wide">
+    <div class="dr-hd"><span class="dr-title">脚本复现与重放快照</span><span class="dr-sub">可存档工单、进 Git 或脚本自动加载</span><span class="sp"></span><button class="btn ghost sm" data-act="close-overlays">关闭</button></div>
+    <div class="dr-body" id="scriptModalBody"></div>
+  </div></div>`;
+}
+
+function previewDrawerInnerHTML() {
+  if (!S.previewItems.length) return `<div style="padding:30px;text-align:center;color:var(--ink-3);font-size:12.5px">暂无预览报文，请点击「预览报文」生成</div>`;
+  const sel = S.previewItems[Math.min(S.previewSelected || 0, S.previewItems.length - 1)] || S.previewItems[0];
+  const rows = S.previewItems.map((it, i) => `<div class="pv-row ${i === (S.previewSelected || 0) ? 'selected' : ''}" data-pv-idx="${i}" title="${esc(it.line)}"><span class="pv-seq">#${it.seq}</span><span class="pv-meta">${esc(SEV_NAMES[it.severity] || it.severity)} · ${it.bytes}B</span><span class="pv-txt">${esc(it.line)}</span></div>`).join('');
+  return `<div style="display:flex;flex-direction:column;gap:12px">
+    <div class="hint-note">共生成 ${S.previewItems.length} 条（仅本地生成不发送，已按原格式写入日志）。选中 <b>#${sel.seq}</b> 的报文原文如下：</div>
+    <div class="payload-line hero-payload" style="height:auto;min-height:72px">${esc(sel.line)}</div>
+    <div style="border:1px solid var(--line);border-radius:5px;overflow:hidden;background:var(--card)">${rows}</div>
+  </div>`;
+}
+
+function renderListHTML() {
+  const needle = S.profileFilter.trim().toLowerCase();
+  const rows = S.profiles.filter(({ p }) => !needle || p.name.toLowerCase().includes(needle) || `${p.host}:${p.port}`.toLowerCase().includes(needle));
+  const actions = PROFILES_SPEC.actions || [];
+  return `<div class="list-panel"><div class="list-toolbar">
+      <div><div style="font-size:13.5px;font-weight:700">配置档管理</div><div style="font-size:11.5px;color:var(--ink-3);margin-top:2px">同名保存自动更新 · 行内「启动 / 自检」先按 LoadEntry 回填参数再执行</div></div>
+      <span class="sp"></span>
+      <input class="list-search" id="profileSearchInput" placeholder="按名称或 host:port 过滤…" value="${esc(S.profileFilter)}">
+      <button class="btn primary" data-act="new-profile">${esc(PROFILES_SPEC.newLabel)}</button>
+    </div>
+    ${rows.length ? `<table class="prof-table"><thead><tr><th style="width:28%">配置名称 / 目标</th><th style="width:26%">参数摘要</th><th style="width:14%">模板</th><th style="width:32%;text-align:right">操作</th></tr></thead><tbody>
+      ${rows.map(({ p }) => `<tr data-profile-row="${esc(p.name)}">
+        <td><div class="prof-name">${esc(p.name)}</div><div class="prof-sub">${esc(p.host)}:${esc(p.port)}</div></td>
+        <td>${profileMeta(p).map(m => `<span class="meta-tag">${esc(m)}</span>`).join('')}</td>
+        <td style="font:12px var(--mono);color:var(--ink-2)">${String(p.templates || '').split('\n').filter(x => x.trim()).length} 行</td>
+        <td><div class="row-actions">
+          <button class="btn ghost sm" data-prof-detail="${esc(p.name)}">详情</button>
+          ${actions.map(a => `<button class="btn sm ${a.primary ? 'primary' : ''} ${a.danger ? 'danger-text' : ''}" data-prof-action="${esc(a.actionId)}" data-prof-name="${esc(p.name)}">${esc(a.label)}</button>`).join('')}
+        </div></td></tr>`).join('')}
+    </tbody></table>` : `<div style="padding:60px 20px;text-align:center;color:var(--ink-3)">${esc(PROFILES_SPEC.empty)}</div>`}
+  </div>`;
+}
+
+
+/* ===== Ops Field Replay Console 动作与交互层 ===== */
+const TOAST_HISTORY = [];
+window.__TOAST_HISTORY__ = TOAST_HISTORY;
+let lastDeletedProfile = null;
+
+function showToast(msg, ok = true, actLabel, actFn) {
+  TOAST_HISTORY.push({ msg: String(msg), ok, time: Date.now() });
+  const stack = document.getElementById('toastStack'); if (!stack) return;
+  const el = document.createElement('div'); el.className = 'toast ' + (ok ? 'ok' : 'err');
+  el.innerHTML = `<span style="flex:1">${esc(msg)}</span>${actLabel ? `<button class="t-act" type="button">${esc(actLabel)}</button>` : ''}`;
+  if (actLabel && actFn) el.querySelector('.t-act').addEventListener('click', () => { actFn(); el.remove(); });
+  stack.appendChild(el);
+  while (stack.children.length > 3) stack.firstChild.remove();
+  setTimeout(() => { if (el.parentNode) el.remove(); }, actLabel ? 6000 : 3000);
+}
+
+function copyText(txt, label) {
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => {}).catch(() => {});
+  if (label) showToast(label, true);
+}
+
+function closeOverlays() {
+  S.openDrawer = null;
+  for (const d of document.querySelectorAll('.drawer.open')) d.classList.remove('open');
+  const sc = document.getElementById('overlayScrim'); if (sc) sc.classList.remove('open');
+  for (const id of ['probeModal', 'scriptModal']) { const m = document.getElementById(id); if (m) m.style.display = 'none'; }
+  S.modal = null; renderModal();
+}
+
+function openDrawer(id) {
+  const wasOpen = document.getElementById(id) && document.getElementById(id).classList.contains('open');
+  closeOverlays();
+  if (wasOpen) return;
+  document.getElementById(id).classList.add('open');
+  document.getElementById('overlayScrim').classList.add('open');
+  S.openDrawer = id;
+}
+
+function setTheme(t) {
+  S.theme = t === 'rack' ? 'rack' : 'paper';
+  document.getElementById('appRoot').setAttribute('data-theme', S.theme);
+  const b = document.getElementById('themeBtnText'); if (b) b.textContent = S.theme === 'rack' ? '亮' : '暗';
+}
+
+function setControlValue(key, val) {
+  S.draft[key] = String(val);
+  const el = document.getElementById('ctl-' + key);
+  if (el) { if (el.type === 'checkbox') el.checked = (String(val) === 'true'); else el.value = String(val); }
+}
+
+function insertTokenAtCursor(tok) {
+  const ta = document.getElementById('ctl-templates');
+  if (!ta) { setControlValue('templates', (S.draft.templates || '') + ' ' + tok); markTuneTouched(); return; }
+  const s = ta.selectionStart != null ? ta.selectionStart : ta.value.length, e = ta.selectionEnd != null ? ta.selectionEnd : s;
+  ta.value = ta.value.slice(0, s) + tok + ta.value.slice(e);
+  setControlValue('templates', ta.value);
+  markTuneTouched(); try { ta.focus(); ta.setSelectionRange(s + tok.length, s + tok.length); } catch (err) {}
+}
+
+function markTuneTouched() {
+  S.dirty = true;
+  if (S.sendMode === 'raw') S.tuneDirty = true;
+  refreshRegenSnapshot();
+}
+
+function setHeaderTemplateVal(val) {
+  setControlValue('header_template', val);
+  S.dirty = true; S.armed = false;
+  refreshRegenSnapshot(); updateOpsPanels();
+}
+function refreshCustomVarsUI() {
+  const list = document.getElementById('cvList'); if (list) list.innerHTML = customVarsListHTML();
+  const c = document.getElementById('cvCount'); if (c) c.textContent = `${Object.keys(S.customVars || {}).length} 个`;
+}
+function addCustomVar() {
+  const ni = document.getElementById('cvNameInput'), vi = document.getElementById('cvValInput');
+  if (!ni || !vi) return;
+  const name = String(ni.value || '').trim().replace(/^\{+|\}+$/g, '').trim();
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) { reportErr('变量名需以字母或下划线开头，仅含字母/数字/下划线'); ni.focus(); return; }
+  if (!S.customVars) S.customVars = {};
+  const existed = Object.prototype.hasOwnProperty.call(S.customVars, name);
+  S.customVars[name] = String(vi.value || '');
+  ni.value = ''; vi.value = '';
+  refreshCustomVarsUI(); refreshRegenSnapshot(); updateOpsPanels();
+  showToast(existed ? `已更新变量 {${name}} 的取值` : `已添加自定义变量 {${name}}，点标签可插入正文`, true);
+  try { ni.focus(); } catch (e) {}
+}
+function insertHeaderToken(tok) {
+  const ta = document.getElementById('ctl-header_template');
+  if (!ta) return;
+  const s = ta.selectionStart != null ? ta.selectionStart : ta.value.length;
+  const e = ta.selectionEnd != null ? ta.selectionEnd : s;
+  const next = ta.value.slice(0, s) + tok + ta.value.slice(e);
+  setControlValue('header_template', next);
+  S.dirty = true; S.armed = false;
+  refreshRegenSnapshot(); updateOpsPanels();
+  try { ta.focus({ preventScroll: true }); ta.setSelectionRange(s + tok.length, s + tok.length); } catch (err) {}
+}
+
+/* ===== 粘贴即解析：纯本地、毫秒级、不弹窗打扰 ===== */
+function runAutoParse(opts = {}) {
+  const raw = String(S.draft.sample_raw || '');
+  const t0 = performance.now();
+  if (!raw) {
+    S.parsed = null; S.lastParseMs = '0.00'; S.tuneDirty = false;
+    updateOpsPanels(); renderLog(); return;
+  }
+  const ps = parseSampleLocal(raw);
+  const ms = performance.now() - t0;
+  S.lastParseMs = (Math.round(ms * 100) / 100 || 0.01).toFixed(2);
+  S.parsed = ps;
+  for (const [k, v] of Object.entries(ps.fill)) setControlValue(k, v);
+  S.draft.bom = String(ps.bom);
+  S.tuneDirty = false;
+  if (opts.resetIdx !== false) S.rawLineIdx = 0;
+  if (opts.log !== false) {
+    const pri = ps.facility != null && ps.severity != null ? ps.facility * 8 + ps.severity : null;
+    addLog('ok', `本地自动解析：格式=${ps.format.toUpperCase()}${pri != null ? ' PRI=' + pri : ' 无PRI'} 主机=${ps.hostname || '-'} 应用=${ps.app || '-'} 正文=${ps.kindName}（未发送任何网络包）`);
+  }
+  refreshRegenSnapshot();
+  updateOpsPanels(opts.keepLedger ? {} : { ledgerOnly: false });
+  renderLog();
+}
+
+function manualImportSample() {
+  const raw = String(S.draft.sample_raw || '');
+  if (!raw.trim()) {
+    addLog('error', '请先粘贴一条现场报文'); renderLog();
+    S.actionStatus = '请先粘贴一条现场报文'; showToast('请先粘贴一条现场报文', false); return false;
+  }
+  runAutoParse({ log: false, resetIdx: true });
+  const ps = S.parsed;
+  const head = `已识别为 ${ps.format.toUpperCase()} 报文` + (ps.format !== 'raw' ? `，主机=${ps.hostname} 应用=${ps.app} 级别=${SEV_NAMES[ps.severity]}` : '') + `；正文为${ps.kindName}` + (ps.fieldCount > 0 ? `（约 ${ps.fieldCount} 个字段）` : '') + (ps.biz ? `；业务类型：${ps.biz}` : '');
+  addLog('ok', head);
+  for (const w of ps.warnings) addLog('warn', w);
+  renderLog(); showToast('已解析并填充，请核对后发送', true);
+  return true;
+}
+
+/* ===== 面板实时更新（只改文字/显隐，不重建输入控件，光标零打断） ===== */
+function updateOpsPanels(opts = {}) {
+  const d = S.draft;
+  for (const wrap of document.querySelectorAll('#workspace [data-fwrap], #fullCfgDrawer [data-fwrap]')) {
+    const k = wrap.getAttribute('data-fwrap'), f = FIELD_MAP[k]; if (!f) continue;
+    const vis = fieldVisible(f, d);
+    wrap.style.display = vis ? '' : 'none';
+    wrap.dataset.hiddenField = vis ? '0' : '1';
+  }
+  const pRow = document.getElementById('condStopRow');
+  if (pRow) {
+    const m = document.querySelector('[data-fwrap="max_count"]'), du = document.querySelector('[data-fwrap="duration"]');
+    const anyV = (m && m.style.display !== 'none') || (du && du.style.display !== 'none');
+    pRow.style.display = anyV ? 'grid' : 'none';
+  }
+  const tunePanel = document.getElementById('tunePanel');
+  if (tunePanel) tunePanel.hidden = !S.tuneOpen;
+  const tuneBar = document.getElementById('tuneBar'); if (tuneBar) tuneBar.classList.toggle('open', S.tuneOpen);
+  const tn = document.getElementById('tuneNotice'); if (tn) tn.hidden = !(S.tuneDirty && S.sendMode === 'raw');
+  const tdt = document.getElementById('tuneDirtyTag'); if (tdt) tdt.style.display = (S.tuneDirty && S.sendMode === 'raw') ? 'inline' : 'none';
+  const htb = document.getElementById('htplEditorBox');
+  if (htb) {
+    const hv = fieldVisible(FIELD_MAP.header_template, d);
+    htb.style.display = hv ? 'block' : 'none';
+    const htw = document.getElementById('htplRawWarn');
+    if (htw) htw.style.display = (hv && S.sendMode === 'raw') ? 'flex' : 'none';
+  }
+
+  for (const s of document.querySelectorAll('[data-bool-label]')) s.textContent = String(d[s.getAttribute('data-bool-label')]) === 'true' ? 'true' : 'false';
+  for (const c of document.querySelectorAll('.rchip')) c.classList.toggle('active', String(d.max_rate) === c.getAttribute('data-rate'));
+  for (const b of document.querySelectorAll('[data-send-mode]')) b.classList.toggle('active', b.getAttribute('data-send-mode') === S.sendMode);
+
+  const note = document.getElementById('modeNote');
+  if (note) note.textContent = S.sendMode === 'raw' ? '除目标与端口外，头 / BOM / 正文一字不动' : '将重新生成报文头（按当前时间源与头部参数编码）';
+  const mtt = document.getElementById('modeTagTop'); if (mtt) mtt.textContent = S.sendMode === 'raw' ? 'MODE = RAW VERBATIM' : 'MODE = REGENERATE HEADER';
+
+  // 顶部传输与帧说明
+  const tr = String(d.transport || 'udp').toUpperCase();
+  const tf = document.getElementById('trFramingNote'); if (tf) tf.textContent = tr === 'UDP' ? 'UDP · 不加尾换行' : `${tr} · 自动追加 0A`;
+  const hb = document.getElementById('honestyBox');
+  if (hb) hb.innerHTML = tr === 'UDP'
+    ? `<b>UDP 无对端回执</b>：下方计数仅证明本机 socket 已写入，不等于对端已收到或入库。${S.sendMode === 'raw' ? '原样发送不追加换行。' : '重新生成含新报文头。'}`
+    : `<b>${tr} 连接写入</b>：每条由传输层追加 <span class="mono">0A</span> 帧尾；写入成功仅表示本端已写入连接，业务入库仍需对端核对。`;
+
+  // 解析与遥测读数
+  const t = parsedTelemetry();
+  const rawMode = S.sendMode === 'raw';
+  const fac = rawMode ? t.facIdx : enumInt(d.facility, 23), sev = rawMode ? t.sevIdx : enumInt(d.severity, 6);
+  const priVal = rawMode ? t.priNum : (fac * 8 + sev);
+  const txt = (id, v) => { const e = document.getElementById(id); if (e) { e.textContent = v; e.title = String(v); } };
+  txt('kvFacSev', `${FAC_NAMES[fac]} / ${SEV_NAMES[sev]}`);
+  const kf = document.getElementById('kvFormat'); if (kf) kf.innerHTML = `<span class="fmt-pill">${rawMode ? t.fmtName : fmtShortName(d.format)}</span>`;
+  txt('fmtMetaLine', `${rawMode ? (t.kind || '—') : '正文模板编码'} · ${FAC_NAMES[fac] || '-'} / ${SEV_NAMES[sev] || '-'}${priVal != null ? ` (PRI ${priVal})` : ''}`);
+  txt('fmtModeHint', rawMode ? '原样发送：格式设置不改写原始字节' : `重新生成：按 ${fmtShortName(d.format)} 编码报文头`);
+  txt('kvKind', t.kind); txt('kvBom', rawMode ? (t.bom === '有 BOM' ? 'UTF-8 BOM' : '无') : (String(d.bom) === 'true' ? '加 BOM' : '无 BOM'));
+  txt('kvLines', t.linesCount ? `${t.linesCount} 条` : '0');
+  const hostV = rawMode ? t.host : (d.hostname || '-'), appV = rawMode ? t.app : (d.tag || '-');
+  txt('kvHost', hostV); txt('kvApp', appV);
+  txt('kvProcid', rawMode ? t.procid : dashOr(d.procid)); txt('kvMsgid', rawMode ? t.msgid : dashOr(d.msgid));
+  const psTxt = document.getElementById('parseStatusTxt');
+  if (psTxt) psTxt.textContent = !d.sample_raw ? '等待粘贴报文' : (t.warnings.length ? `解析完成 · ${t.warnings.length} 条提示` : '本地解析完成 · 未发包');
+  const led = document.getElementById('parseLed'); if (led) led.className = 'led ' + (d.sample_raw ? (t.warnings.length ? 'orange' : 'ok') : '');
+  txt('parseMs', `${S.lastParseMs || '0.00'} ms`);
+
+  // 最终报文原文与 HEX
+  const fin = currentFinalPayload();
+  const pl = document.getElementById('payloadLine');
+  if (pl) {
+    pl.classList.toggle('regen', !rawMode);
+    const nextText = fin.ok ? fin.text : (rawMode ? '尚未输入报文' : ('参数待修正：' + (fin.error || '')));
+    // 内容未变化时不重写 textContent，避免大字段报文触发整块换行重排
+    if (pl._lastText !== nextText) { pl.textContent = nextText; pl.title = fin.ok ? fin.text : ''; pl._lastText = nextText; }
+  }
+  txt('linePos', fin.count ? `${fin.idx + 1} / ${fin.count}` : '0 / 0');
+  txt('finalByteMeta', `${fin.bytes} B · FNV ${fin.hash}${tr !== 'UDP' ? ' · 上线+0A' : ''}`);
+  const ss = document.getElementById('segScaleBox'); if (ss) ss.innerHTML = fin.ok ? segmentScaleHTML(fin.text) : '';
+  const kvx = document.getElementById('kvExtractBox');
+  if (kvx) {
+    // 仅在报文或解析结果对象变化时重算 KV 表，且 DOM 内容不变时不写 innerHTML
+    if (kvx._kvRaw !== d.sample_raw || kvx._kvPs !== S.parsed) {
+      const html = kvExtractHTML();
+      kvx._kvRaw = d.sample_raw; kvx._kvPs = S.parsed;
+      if (kvx._lastHTML !== html) { kvx.innerHTML = html; kvx._lastHTML = html; }
+    }
+  }
+  const ds = document.getElementById('dispatchSummaryBox');
+  if (ds) ds.innerHTML = `<div class="mono" style="font-size:11px;color:var(--ink-2);line-height:1.75"><div>目标　${esc(d.host || '-')} : ${esc(d.port || '-')}/${tr}</div><div>语义　${S.sendMode === 'raw' ? '原样字节（不改编码头/BOM）' : '重新生成报文头'}</div><div>限速　≤${esc(d.max_rate || '20')} 条/s · ${esc(d.stop_mode || '')}</div><div>指纹　FNV-1a ${fin.hash}（${fin.bytes} B）</div></div>`;
+
+  // 抽屉内部状态（若 DOM 在）
+  const wmB = document.getElementById('wmBox');
+  if (wmB) { wmB.style.display = S.wmOpen ? 'block' : 'none'; if (S.wmOpen && !opts.keepWm) wmB.innerHTML = weightMatrixCalmHTML(); }
+  const wtB = document.getElementById('wmToggleBtn'); if (wtB) wtB.textContent = S.wmOpen ? '收起权重表' : '权重编辑';
+  const spT = document.getElementById('samplePreviewText'); if (spT) { spT.textContent = samplePreviewVal() || '填写消息后显示效果'; spT.title = spT.textContent; }
+  const tp = parseTemplates(d.templates, enumInt(d.severity, 6));
+  txt('tmplCount', `${tp.items.length} 行`);
+  const cs = (+d.chaos_truncate || 0) + (+d.chaos_bad_pri || 0) + (+d.chaos_non_standard || 0);
+  txt('chaosSumBox', `异常比例总和 ${cs.toFixed(2)} / 1.00 · 正常流量 ${Math.max(0, (1 - cs) * 100).toFixed(0)}%${cs > 1 ? ' · 超过上限 1.0' : ''}`);
+
+  // 确认状态与配置脏标记
+  const dt = document.getElementById('dirtyTag'); if (dt) dt.textContent = S.dirty ? '● 未保存' : '已同步';
+  const cta = document.getElementById('ctaConfirmBtn');
+  if (cta) { cta.classList.toggle('armed', S.armed); cta.textContent = S.armed ? '已确认无误 · 点击发送立即执行 →' : '确认无误，去发送 →'; }
+  const ab = document.getElementById('armBadge'); if (ab) { ab.textContent = S.armed ? '● ARMED READY' : 'STANDBY'; ab.style.color = S.armed ? 'var(--ok)' : 'var(--ink-3)'; }
+  const colD = document.getElementById('colDispatch'); if (colD) colD.classList.toggle('dispatch-armed', S.armed);
+  const sub = document.getElementById('ctaSubState');
+  if (sub) sub.textContent = S.armed ? `已核对目标 ${d.host}:${d.port}/${tr}，可直接点「开始发送」` : (rawMode ? '原样字节锁定，核对无误后一键推进' : '注意：当前模式将重新生成报文头');
+
+  if (opts.profilesChanged) refreshProfileSelect();
+  renderTxLedger();
+  updateRunChrome();
+}
+
+function fmtShortName(f) { const k = normalizeFormat(f); return k === 'rfc3164' ? 'RFC 3164' : k === 'raw' ? 'Raw 纯正文' : k === 'template' ? '自定义模板' : 'RFC 5424'; }
+
+function refreshProfileSelect() {
+  const sel = document.getElementById('profileQuickSelect');
+  if (sel) sel.innerHTML = S.profiles.map(({ p }) => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('') || '<option value="">暂无配置档</option>';
+  const c = document.getElementById('topProfCount'); if (c) c.textContent = S.profiles.length;
+}
+
+function renderTxLedger() {
+  const box = document.getElementById('txLedger'); if (!box) return;
+  const list = S.txLedger || [];
+  if (!list.length) { box.innerHTML = `<div style="padding:14px 12px;color:var(--ink-3);font-size:11.5px">暂无发送批次记录。确认后发送的批次会记录目标、字节数与 FNV 指纹，方便下次直接重放。</div>`; return; }
+  box.innerHTML = list.map(it => `<div style="display:grid;grid-template-columns:62px 1fr auto auto;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);font-size:11px">
+    <span class="mono" style="color:var(--ink-3)">${esc(it.time)}</span>
+    <div style="min-width:0"><div class="mono" style="color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.target)}</div><div class="mono" style="font-size:10px;color:var(--ink-3)">${esc(it.mode)} · ${it.count} 条 · ${it.bytes}B · FNV ${it.hash}</div></div>
+    <span class="mono" style="font-size:10px;color:var(--ok)">${esc(it.result)}</span>
+    <button class="btn ghost sm" style="height:23px;padding:0 7px;font-size:10.5px" data-replay-tx="${it.id}">重发</button>
+  </div>`).join('');
+}
+
+function pushLedger(entry) {
+  const d = new Date();
+  S.txLedger = S.txLedger || [];
+  S.txLedger.unshift(Object.assign({ id: Date.now() + Math.random(), time: `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`, draftSnap: JSON.parse(JSON.stringify(S.draft)), modeSnap: S.sendMode }, entry));
+  if (S.txLedger.length > 20) S.txLedger.length = 20;
+  const lf = document.getElementById('ledgerFold'); if (lf && !lf.open) lf.open = true;
+}
+
+/* ===== 日志 ===== */
+function renderLog() {
+  const cnt = document.getElementById('logCount'); if (cnt) cnt.textContent = String(S.logs.length);
+  const vc = document.getElementById('logLinesMeta'); if (vc) vc.textContent = `${S.logs.length} 行`;
+  const last = S.logs[S.logs.length - 1], latest = document.getElementById('logLatest');
+  if (latest && last) { latest.textContent = String(last.text).replace(/\s*\n\s*/g, '  '); latest.title = last.text; latest.className = 'log-latest' + (last.level === 'ok' ? ' lv-ok' : last.level === 'error' ? ' lv-err' : last.level === 'warn' ? ' lv-warn' : ''); }
+  if (!S.logOpen) return;
+  const body = document.getElementById('logBody'); if (!body) return;
+  body.innerHTML = S.logs.length ? S.logs.slice(-800).map(l => {
+    const lv = (l.level || 'info').toLowerCase(), cls = lv === 'ok' ? 'lg-ok' : lv === 'warn' ? 'lg-warn' : (lv === 'error' || lv === 'alert') ? 'lg-error' : 'lg-line';
+    return String(l.text).split('\n').map(t => `<div class="${cls === 'lg-line' ? 'lg-line' : 'lg-line ' + cls}" title="${esc(t)}">${esc(t)}</div>`).join('');
+  }).join('') : '<div style="color:#7C8088">（暂无日志）</div>';
+  body.scrollTop = body.scrollHeight;
+}
+function toggleLogs(force) {
+  S.logOpen = force !== undefined ? force : !S.logOpen;
+  const dock = document.getElementById('logStrip'); if (dock) dock.classList.toggle('open', S.logOpen);
+  const b = document.getElementById('logToggleText'); if (b) b.textContent = S.logOpen ? '收起 ↓' : '展开 ↑';
+  renderLog();
+}
+
+function updateRunChrome() {
+  const n = S.run.sent || 0;
+  const sn = document.getElementById('runSentNum'); if (sn) sn.textContent = n.toLocaleString();
+  const st = document.getElementById('runStateTxt');
+  if (st) st.textContent = S.run.running ? `本机写入中 → ${S.draft.host}:${S.draft.port}` : (n > 0 ? `本轮已停止 · 本机共写入 ${n} 条` : '本机未开始发送');
+  const f = document.getElementById('rmFill');
+  if (f) { const mc = parseInt(S.draft.max_count, 10) || 0; f.style.width = (normalizeStop(S.draft.stop_mode) === 'count' && mc > 0 ? Math.min(100, n / mc * 100) : (S.run.running ? Math.min(96, (S.run.elapsed || 0) * 20 + 12) : (n > 0 ? 100 : 0))) + '%'; }
+  const sb = document.getElementById('btn-start'); if (sb) sb.style.background = S.run.running ? 'var(--ink)' : '';
+}
+
+/* ===== 发送引擎（原样字节与模板重生成严格分流） ===== */
+function rawBytePayloads() {
+  const lines = rawLinesOf(S.draft.sample_raw || '');
+  return lines.filter(l => l !== '');
+}
+function sendOneRaw() {
+  const host = String(S.draft.host || '').trim() || '127.0.0.1';
+  const port = parseInt(String(S.draft.port || '').trim(), 10);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) { reportErr('端口需为 1-65535 的整数'); return; }
+  const lines = rawBytePayloads();
+  if (!lines.length) { reportErr('请先粘贴一条现场报文'); return; }
+  const text = lines[Math.min(S.rawLineIdx || 0, lines.length - 1)];
+  const tr = String(S.draft.transport || 'udp'), bytes = utf8Len(text), hash = fnv1aHex(text);
+  S.run.sent = (S.run.sent || 0) + 1;
+  addLog('ok', `单条原样写入：${host}:${port}/${tr}，载荷 ${bytes} B，FNV=${hash}${tr !== 'udp' ? '（上线含传输层 0A 帧尾）' : '（零改动、无尾换行）'}`);
+  addLog('info', `回执语义说明：本记录仅证明本机已写入 ${tr.toUpperCase()} ${tr === 'udp' ? 'socket（UDP 无对端确认）' : '连接流'}，请用「复制对端抓包命令」核对对端实收`);
+  renderLog();
+  pushLedger({ target: `${host}:${port}/${tr}`, mode: '原样单发', count: 1, bytes, hash, result: '本机已写入' });
+  updateOpsPanels();
+  showToast(`本机已写入 1 条（${tr.toUpperCase()} 无业务回执）`, true);
+}
+
+function stopEngine(reason) {
+  const r = S.run; if (!r.running) return;
+  clearInterval(r.timer); r.timer = null; r.running = false;
+  r.elapsed = (Date.now() - r.startedAt) / 1000;
+  const durStr = String(Math.round(r.elapsed * 10) / 10);
+  const cfgTr = String(S.draft.transport || 'udp');
+  if (reason === 'manual') {
+    addLog('warn', `Syslog 发送已停止（共发送 ${r.sent} 条）`);
+    showToast('Syslog 发送已停止', true);
+    pushLedger({ target: `${S.draft.host}:${S.draft.port}/${cfgTr}`, mode: r.mode === 'raw' ? '原样批量' : '重生成批量', count: r.sent, bytes: utf8Len((r.lines && r.lines[0]) || ''), hash: r.lastHash || '--------', result: '本机已写入' });
+  } else {
+    addLog('info', `发送结束：reason=${reason}，共发送 ${r.sent} 条，耗时 ${durStr}s`);
+    addLog('ok', `Syslog 发送正常结束（共发送 ${r.sent} 条）`);
+    showToast(`发送结束：${r.sent} 条`, true);
+    pushLedger({ target: `${S.draft.host}:${S.draft.port}/${cfgTr}`, mode: r.mode === 'raw' ? '原样批量' : '重生成批量', count: r.sent, bytes: utf8Len((r.lines && r.lines[0]) || ''), hash: r.lastHash || '--------', result: '已跑完' });
+  }
+  addLog('info', `实收核对提醒：以上计数为本机已写入条数（${cfgTr.toUpperCase()} 未获对端业务确认）`);
+  renderLog(); updateOpsPanels();
+}
+
+function runStart(fromLabel, forceRawOnce) {
+  const mode = forceRawOnce ? 'raw' : S.sendMode;
+  let b = null, rawLines = [];
+  if (mode === 'raw') {
+    rawLines = rawBytePayloads();
+    if (!rawLines.length) { reportErr('请先粘贴一条现场报文'); return false; }
+    const portStr = String(S.draft.port || '').trim();
+    if (!/^\d+$/.test(portStr) || +portStr < 1 || +portStr > 65535) { reportErr('端口需为 1-65535 的整数'); return false; }
+    const rate = parseInt(S.draft.max_rate, 10) || 20;
+    b = { ok: true, cfg: { server: { host: String(S.draft.host || '127.0.0.1').trim(), port: +portStr, transport: ['udp', 'tcp', 'tls'].includes(S.draft.transport) ? S.draft.transport : 'udp', maxRate: rate, maxCount: normalizeStop(S.draft.stop_mode) === 'count' ? parseInt(S.draft.max_count, 10) || 0 : 0, duration: normalizeStop(S.draft.stop_mode) === 'duration' ? parseFloat(S.draft.duration) || 0 : 0 }, msg: { severity: enumInt(S.draft.severity, 6) }, templates: rawLines.map(l => ({ pattern: l, severity: enumInt(S.draft.severity, 6), weight: 1 })) } };
+  } else {
+    b = buildSendConfig(S.draft);
+    if (!b.ok) { reportErr('配置错误: ' + b.error); focusField(b.fieldKey); return false; }
+  }
+  if (S.run.running) { showToast('发送任务正在运行中，如需重发请先停止', false); return false; }
+  const cfg = b.cfg, srv = cfg.server;
+  let stopDesc = '持续';
+  if (srv.maxCount > 0) stopDesc = `总条数=${srv.maxCount}`; else if (srv.duration > 0) stopDesc = `时长=${cleanNum(srv.duration)}s`;
+  addLog('info', mode === 'raw'
+    ? `配置：目标 ${srv.host}:${srv.port}/${srv.transport} 模式=原样字节（头/BOM/正文零改动） 原始报文=${rawLines.length} 行 速率≤${srv.maxRate}/s 停止=${stopDesc}`
+    : `配置：目标 ${srv.host}:${srv.port}/${srv.transport} 格式=${cfg.msg.format} hostname=${cfg.msg.hostname} 级别=${cfg.msg.severity} 速率≤${srv.maxRate}/s 停止=${stopDesc} 模板=${cfg.templates.length} 条`);
+  S.run = { running: true, mode, sent: 0, seq: 0, startedAt: Date.now(), lastTickAt: Date.now(), lastLogAt: 0, lines: rawLines, lastHash: '', timer: null };
+  addLog('ok', `Syslog 发送已启动：${srv.host}:${srv.port}/${srv.transport}，模板 ${cfg.templates.length} 条，速率上限 ${srv.maxRate} 条/秒`);
+  showToast('Syslog 发送已启动（计数为本机已写入）', true);
+  renderLog(); updateOpsPanels();
+
+  S.run.timer = setInterval(() => {
+    if (!S.run.running) return;
+    const now = Date.now(), dt = Math.min(1.5, (now - S.run.lastTickAt) / 1000);
+    S.run.lastTickAt = now;
+    const elapsed = (now - S.run.startedAt) / 1000;
+    const addN = Math.max(1, Math.round(srv.maxRate * dt));
+    const cap = srv.maxCount > 0 ? srv.maxCount : Infinity;
+    const inc = Math.min(addN, Math.max(0, cap - S.run.sent));
+    let lastB = 0, lastSev = srv.maxRate ? cfg.msg.severity : 6;
+    for (let i = 0; i < inc; i++) {
+      S.run.seq++;
+      if (mode === 'raw') {
+        const raw = rawLines[(S.run.seq - 1) % rawLines.length];
+        S.run.lastHash = fnv1aHex(raw); lastB = utf8Len(raw);
+      } else {
+        const tm = pickTemplateWeighted(cfg.templates, Math.random);
+        const v = makeVars(S.run.seq, S.draft, Math.random);
+        const line = encodePacket(cfg.msg, tm.severity, S.run.seq, v, renderVars(tm.pattern, v));
+        lastSev = tm.severity; lastB = utf8Len(line);
+      }
+    }
+    S.run.sent += inc;
+    if (now - S.run.lastLogAt >= 1000) {
+      S.run.lastLogAt = now;
+      if (mode === 'raw') addLog('info', `已发送 ${S.run.sent} 条（原样 seq=${S.run.seq}，报文 ${lastB} B，FNV=${S.run.lastHash}）`);
+      else if (srv.maxRate <= 200) addLog('info', `已发送 ${S.run.sent} 条（seq=${S.run.seq}，最近 severity=${SEV_NAMES[lastSev] || 'info'}，报文 ${lastB} 字节）`);
+      else addLog('info', `已发送 ${S.run.sent} 条（本批 ${inc} 条，最新 seq=${S.run.seq}）`);
+      renderLog();
+    }
+    updateRunChrome();
+    if (srv.maxCount > 0 && S.run.sent >= srv.maxCount) stopEngine('达到最大条数');
+    else if (srv.duration > 0 && elapsed >= srv.duration) stopEngine('达到指定时长');
+  }, 200);
+  return true;
+}
+
+function reportErr(msg) { addLog('error', msg); renderLog(); showToast(msg, false); }
+
+function runFormAction(actionId, opts = {}) {
+  if (opts.profileObj && !opts.noLoad) loadProfileIntoDraft(opts.profileObj);
+  switch (actionId) {
+    case 'start': return runStart();
+    case 'stop':
+      addLog('warn', '已请求停止 Syslog 发送');
+      if (S.run.running) stopEngine('manual'); else { renderLog(); showToast('当前没有正在运行的发送任务', true); }
+      return true;
+    case 'preview': {
+      const g = generatePreview(S.draft, undefined);
+      if (!g.ok) { reportErr('预览失败: ' + g.error); return false; }
+      S.previewItems = g.items; S.previewSelected = 0;
+      addLog('info', `===== 报文预览：共 ${g.items.length} 条（仅生成，不会发送）=====`);
+      for (const it of g.items) addLog('info', `#${it.seq} [${SEV_NAMES[it.severity]} · ${it.bytes} 字节] ${it.line}`);
+      addLog('info', '===== 预览结束 =====');
+      renderLog(); showToast(`已生成 ${g.items.length} 条预览，见日志区`, true);
+      openDrawer('previewDrawer');
+      const pb = document.getElementById('previewBodyInner'); if (pb) pb.innerHTML = previewDrawerInnerHTML();
+      const sub = document.getElementById('pvSub'); if (sub) sub.textContent = `共 ${g.items.length} 条 · 仅本地生成不发送`;
+      return true;
+    }
+    case 'import_sample': return manualImportSample();
+    case 'save_profile': {
+      const name = String(S.draft.name || '').trim();
+      if (!name) { reportErr('配置名称不能为空'); focusField('name'); return false; }
+      // 原样模式下若正文模板为空，保存配置档仍以原始报文为模板回填基础模板
+      if (S.sendMode === 'raw' && String(S.draft.templates || '').trim() === '') {
+        setControlValue('templates', rawBytePayloads().slice(0, 5).join('\n') || '-');
+      }
+      const b = buildSendConfig(S.draft);
+      if (!b.ok) { reportErr(b.error); focusField(b.fieldKey); return false; }
+      const stored = draftToStoredConfig(S.draft); stored.name = name; stored.sample_raw = S.draft.sample_raw || '';
+      let entry = S.profiles.find(x => x.p.name === name), id;
+      if (entry) { id = entry.id; entry.p = stored; } else { id = S.nextProfileId++; S.profiles.push({ id, p: stored }); }
+      S.loadedProfile = name; S.dirty = false;
+      addLog('ok', `配置档「${name}」已保存（id=${id}）`); showToast('配置档已保存', true); renderLog();
+      updateOpsPanels({ profilesChanged: true }); if (S.mode === 'list') renderWorkspace(); return true;
+    }
+    case 'delete_profile': {
+      const name = String(S.draft.name || '').trim();
+      if (!name) { reportErr('配置名称不能为空'); return false; }
+      const idx = S.profiles.findIndex(x => x.p.name === name);
+      if (idx < 0) { reportErr(`配置档「${name}」不存在`); return false; }
+      const removed = S.profiles.splice(idx, 1)[0]; lastDeletedProfile = removed;
+      addLog('ok', `配置档「${name}」已删除`); renderLog();
+      showToast('配置档已删除', true, '撤销', () => { S.profiles.splice(Math.min(idx, S.profiles.length), 0, lastDeletedProfile); addLog('ok', `配置档「${name}」已恢复（撤销删除）`); renderLog(); refreshProfileSelect(); if (S.mode === 'list') renderWorkspace(); });
+      refreshProfileSelect(); if (S.mode === 'list') renderWorkspace(); return true;
+    }
+    case 'probe': {
+      const b = buildSendConfig(S.draft);
+      if (!b.ok) { reportErr(b.error); focusField(b.fieldKey); return false; }
+      addLog('info', '执行自检：本地 UDP 自发自收'); renderLog();
+      setTimeout(() => {
+        const lat = Math.round((0.18 + Math.random() * 1.4) * 100) / 100;
+        const payload = 'it-ops-self-probe:' + Date.now(), res = { ok: true, sent: payload, received: payload, latency_ms: lat };
+        S.lastProbe = res;
+        addLog('ok', `自检通过:\n${JSON.stringify(res, null, 2)}`); renderLog();
+        showToast('自检通过', true);
+        const pm = document.getElementById('probeModal'), body = document.getElementById('probeModalBody');
+        if (body) body.innerHTML = `<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span class="stamp">LOOPBACK PASS · 自检通过</span><span class="sp"></span><span class="mono muted" style="font-size:12px;color:var(--ink-2)">${lat} ms</span></div>
+          <pre class="json-pre">${esc(JSON.stringify(res, null, 2))}</pre>
+          <div style="font-size:11.5px;color:var(--ink-2);margin-top:10px">自检证明<b>本机 UDP 收发协议栈</b>闭环正常；不代表目标 ${esc(S.draft.host)}:${esc(S.draft.port)} 的对端已开启接收。验证对端请用上方「复制对端抓包命令」。</div>
+          <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn primary sm" data-act="close-overlays">完成</button></div>`;
+        if (pm) pm.style.display = 'flex';
+      }, 80);
+      return true;
+    }
+  }
+  return false;
+}
+
+function loadProfileIntoDraft(p) {
+  const merged = Object.assign({}, defaultsFromSchema(), p, { preview_count: '10' });
+  for (const f of ALL_FIELDS) if (merged[f.key] !== undefined) setControlValue(f.key, merged[f.key]);
+  S.loadedProfile = p.name; S.dirty = false; S.tuneDirty = false; S.parsed = null;
+  if (S.draft.sample_raw) { const ps = parseSampleLocal(S.draft.sample_raw); S.parsed = ps; S.lastParseMs = '0.01'; }
+  refreshRegenSnapshot();
+}
+function loadProfileByName(name) {
+  const found = S.profiles.find(x => x.p.name === name);
+  if (!found) { reportErr(`配置档「${name}」不存在`); return; }
+  loadProfileIntoDraft(found.p);
+  if (S.mode !== 'detail') setMode('detail'); else updateOpsPanels();
+  showToast(`已载入配置档「${name}」`, true); renderLog();
+}
+function newProfileFlow() {
+  const defaults = defaultsFromSchema();
+  defaults.name = `profile-${String(S.profiles.length + 1).padStart(2, '0')}`; defaults.sample_raw = '';
+  S.draft = defaults; S.loadedProfile = ''; S.dirty = true; S.parsed = null; S.tuneDirty = false; S.sendMode = 'raw'; S.isDemoRaw = false;
+  setMode('detail');
+  showToast('已新建空白配置，填写后点「保存配置档」', true);
+}
+
+function focusField(key) {
+  if (S.mode !== 'detail') setMode('detail');
+  if (FIELD_MAP[key] && FIELD_MAP[key].advanced || ['procid', 'msgid', 'sd', 'pid3164', 'time_source', 'fixed_time', 'preview_count', 'bom', 'chaos_truncate', 'chaos_bad_pri', 'chaos_non_standard'].includes(key)) openDrawer('fullCfgDrawer');
+  else if (['facility', 'severity', 'hostname', 'tag', 'templates'].includes(key)) { S.tuneOpen = true; const tp = document.getElementById('tunePanel'); if (tp) tp.hidden = false; }
+  setTimeout(() => {
+    const wrap = document.querySelector(`[data-fwrap="${key}"]`); if (!wrap) return;
+    if (wrap.dataset.hiddenField === '1') { showToast(`「${FIELD_MAP[key].label}」受当前格式/停止方式条件隐藏`, false); return; }
+    wrap.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const ctl = document.getElementById('ctl-' + key); if (ctl) { try { ctl.focus({ preventScroll: true }); } catch (e) {} }
+    wrap.classList.remove('flash'); void wrap.offsetWidth; wrap.classList.add('flash'); setTimeout(() => wrap.classList.remove('flash'), 900);
+  }, 100);
+}
+
+function renderWorkspace() {
+  const ws = document.getElementById('workspace');
+  if (S.mode === 'list') { closeOverlays(); ws.innerHTML = renderListHTML(); }
+  else { ws.innerHTML = renderOpsDetailHTML(); updateOpsPanels(); }
+  renderLog(); refreshProfileSelect();
+}
+function setMode(mode) {
+  S.mode = mode;
+  document.querySelectorAll('[data-mode-btn]').forEach(b => b.classList.toggle('active', b.getAttribute('data-mode-btn') === mode));
+  const rb = document.getElementById('railBtnPrf'); if (rb) rb.classList.toggle('active', mode === 'list');
+  renderWorkspace();
+}
+
+/* ===== 脚本重放快照 JSON / 对端抓包命令 ===== */
+function buildSnapshotObj() {
+  return {
+    format: 'it-ops-syslog-replay/v1',
+    note: '可直接在自动化脚本中按此参数重放；原样模式使用 raw_payload_lines 原始行，绝不改编码头/BOM/正文',
+    mode: S.sendMode,
+    target: { host: S.draft.host, port: Number(S.draft.port) || S.draft.port, transport: S.draft.transport },
+    rate_per_sec: Number(S.draft.max_rate) || 20,
+    stop_mode: S.draft.stop_mode,
+    raw_payload_lines: rawLinesOf(S.draft.sample_raw || ''),
+    custom_vars: Object.assign({}, S.customVars || {}),
+    params: draftToStoredConfig(S.draft) || S.draft
+  };
+}
+function openScriptModal() {
+  closeOverlays();
+  const obj = buildSnapshotObj(), jsonTxt = JSON.stringify(obj, null, 2);
+  S.scriptJson = jsonTxt;
+  const envTxt = [
+    `SYSLOG_HOST=${S.draft.host}`, `SYSLOG_PORT=${S.draft.port}`, `SYSLOG_TRANSPORT=${S.draft.transport}`,
+    `SYSLOG_MODE=${S.sendMode}`, `SYSLOG_MAX_RATE=${S.draft.max_rate}`, `SYSLOG_PAYLOAD_FNV1A=${currentFinalPayload().hash}`
+  ].join('\n');
+  S.scriptEnv = envTxt;
+  const body = document.getElementById('scriptModalBody');
+  body.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn primary sm" data-act="copy-script-json">复制重放 JSON</button>
+      <button class="btn sm" data-act="download-script-json">下载 .json 快照</button>
+      <button class="btn sm" data-act="copy-script-env">复制 KEY=VALUE 参数</button>
+      <button class="btn sm" data-act="copy-capture">复制对端抓包命令</button>
+      <span class="sp"></span>
+      <label class="btn ghost sm" style="cursor:pointer">导入回放 JSON<input type="file" id="importSnapFile" accept=".json,application/json" style="display:none"></label>
+    </div>
+    <div><div class="op-sub-hd" style="margin-bottom:6px"><span>REPLAY SNAPSHOT JSON（与界面 100% 一致）</span></div><pre class="json-pre" id="scriptJsonPre">${esc(jsonTxt)}</pre></div>
+    <div><div class="op-sub-hd" style="margin-bottom:6px"><span>SHELL / CI 环境变量参数</span></div><pre class="json-pre" style="max-height:150px">${esc(envTxt)}</pre></div>`;
+  document.getElementById('scriptModal').style.display = 'flex';
+}
+function captureCmd() {
+  return `tcpdump -nn -i any port ${String(S.draft.port || '').trim() || '514'} -XX -c 50`;
+}
+
+/* 简单命令面板 */
+function modalShell(inner, wide) { return `<div class="modal-scrim" data-scrim="1"><div class="modal-box ${wide ? 'wide' : ''}" role="dialog" aria-modal="true">${inner}</div></div>`; }
+function cmdListItems() {
+  const base = [
+    { label: '开始发送', fn: () => runFormAction('start') }, { label: '停止发送', fn: () => runFormAction('stop') },
+    { label: '立即按原样字节发 1 条', fn: () => sendOneRaw() }, { label: '自检（本机 UDP 回环）', fn: () => runFormAction('probe') },
+    { label: '预览报文', fn: () => runFormAction('preview') }, { label: '重新解析当前报文', fn: () => manualImportSample() },
+    { label: '打开完整配置', fn: () => openDrawer('fullCfgDrawer') }, { label: '打开脚本重放参数', fn: () => openScriptModal() },
+    { label: '展开/收起日志', fn: () => toggleLogs() }, { label: '切换配置档列表', fn: () => setMode(S.mode === 'list' ? 'detail' : 'list') }
+  ];
+  for (const f of ALL_FIELDS) base.push({ label: `定位：${f.label} (${f.key})`, fn: () => focusField(f.key) });
+  const q = S.cmdQuery.toLowerCase();
+  return base.filter(x => !q || x.label.toLowerCase().includes(q));
+}
+function cmdListHTML() { return cmdListItems().slice(0, 40).map((x, i) => `<button class="pv-row" style="width:100%;background:${i === S.cmdSel ? 'var(--accent-soft)' : 'var(--card)'};border:none;text-align:left" data-cmd-idx="${i}"><span class="pv-seq mono">${i === S.cmdSel ? '▸' : ''}</span><span style="grid-column:2/4;font-size:12px">${esc(x.label)}</span></button>`).join(''); }
+function renderModal() {
+  const root = document.getElementById('modalRoot'); if (!root) return;
+  if (S.modal !== 'cmd') { root.innerHTML = ''; return; }
+  S.cmdSel = 0;
+  root.innerHTML = `<div class="modal-scrim" data-scrim="1"><div class="modal-box" style="width:540px;align-self:flex-start;margin-top:12vh">
+    <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)"><span class="mono" style="color:var(--accent);font-weight:700">&gt;_</span><input id="cmdInput" class="ctl" style="border:none;box-shadow:none;background:transparent;font-size:13px" placeholder="输入命令或参数名…" autocomplete="off"><button class="btn ghost sm" data-act="close-modal">ESC</button></div>
+    <div id="cmdList" style="max-height:360px;overflow:auto">${cmdListHTML()}</div></div></div>`;
+  const inp = document.getElementById('cmdInput');
+  inp.addEventListener('input', () => { S.cmdQuery = inp.value; S.cmdSel = 0; document.getElementById('cmdList').innerHTML = cmdListHTML(); });
+  inp.addEventListener('keydown', e => {
+    const list = cmdListItems();
+    if (e.key === 'ArrowDown') { e.preventDefault(); S.cmdSel = Math.min(list.length - 1, S.cmdSel + 1); document.getElementById('cmdList').innerHTML = cmdListHTML(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); S.cmdSel = Math.max(0, S.cmdSel - 1); document.getElementById('cmdList').innerHTML = cmdListHTML(); }
+    else if (e.key === 'Enter') { e.preventDefault(); const it = list[S.cmdSel]; closeOverlays(); if (it) it.fn(); }
+  });
+  setTimeout(() => inp.focus(), 20);
+}
+
+/* ===== 事件绑定 ===== */
+let typeDebounce = null;
+function bindEvents() {
+  document.addEventListener('paste', e => {
+    const ta = e.target;
+    if (ta && ta.id === 'ctl-sample_raw') {
+      const clip = (e.clipboardData || window.clipboardData).getData('text');
+      if (S.isDemoRaw) {
+        e.preventDefault(); S.isDemoRaw = false;
+        ta.value = clip; setControlValue('sample_raw', clip);
+        if (S.autoParse) runAutoParse({ log: true }); else updateOpsPanels();
+      } else {
+        setTimeout(() => { S.isDemoRaw = false; setControlValue('sample_raw', ta.value); if (S.autoParse) runAutoParse({ log: true }); else updateOpsPanels(); }, 0);
+      }
+    }
+  });
+
+  document.addEventListener('keydown', e => {
+    const ta = e.target;
+    if (ta && ta.id === 'ctl-sample_raw' && S.isDemoRaw && e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
+      S.isDemoRaw = false; ta.value = ''; setControlValue('sample_raw', '');
+    }
+    if (e.key === 'Escape') { closeOverlays(); return; }
+    if (e.key === 'Enter' && ta && (ta.id === 'cvNameInput' || ta.id === 'cvValInput')) { e.preventDefault(); addCustomVar(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (S.modal === 'cmd') closeOverlays(); else { S.modal = 'cmd'; renderModal(); } return; }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runFormAction('start'); return; }
+  });
+
+  document.addEventListener('input', e => {
+    const t = e.target; if (!t || !t.getAttribute) return;
+    if (t.id === 'profileSearchInput') {
+      S.profileFilter = t.value; const pos = t.selectionStart || t.value.length; renderWorkspace();
+      const n = document.getElementById('profileSearchInput'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (err) {} } return;
+    }
+    if (t.id === 'cmdInput') return;
+    if (t.hasAttribute('data-cv-val')) {
+      if (!S.customVars) S.customVars = {};
+      S.customVars[t.getAttribute('data-cv-val')] = t.value;
+      S.dirty = true; refreshRegenSnapshot(); updateOpsPanels({ keepWm: true }); return;
+    }
+    if (t.hasAttribute('data-wm-weight')) {
+      const idx = +t.getAttribute('data-wm-weight'), tp = parseTemplates(S.draft.templates, enumInt(S.draft.severity, 6));
+      applyTemplateItemSuffix(tp.items, idx, undefined, t.value === '' ? '0' : t.value);
+      markTuneTouched(); updateOpsPanels({ keepWm: true }); return;
+    }
+    const k = t.getAttribute('data-field-key'); if (!k) return;
+    const f = FIELD_MAP[k];
+    S.draft[k] = f.kind === 'bool' ? (t.checked ? 'true' : 'false') : t.value;
+    S.isDemoRaw = false;
+    if (k === 'sample_raw') {
+      clearTimeout(typeDebounce);
+      if (S.autoParse) typeDebounce = setTimeout(() => runAutoParse({ log: false, resetIdx: true }), 160);
+      else { S.parsed = null; updateOpsPanels(); }
+      return;
+    }
+    if (k === 'format' || k === 'header_template') { S.dirty = true; S.armed = false; refreshRegenSnapshot(); updateOpsPanels(); return; }
+    if (['facility', 'severity', 'hostname', 'tag', 'templates'].includes(k)) markTuneTouched();
+    else S.dirty = true;
+    S.armed = false;
+    updateOpsPanels();
+  });
+
+  document.addEventListener('change', e => {
+    const t = e.target; if (!t) return;
+    if (t.id === 'autoParseChk') { S.autoParse = t.checked; if (S.autoParse && S.draft.sample_raw) runAutoParse({ log: false }); return; }
+    if (t.hasAttribute('data-wm-sev')) {
+      const idx = +t.getAttribute('data-wm-sev'), tp = parseTemplates(S.draft.templates, enumInt(S.draft.severity, 6));
+      applyTemplateItemSuffix(tp.items, idx, t.value, undefined); markTuneTouched(); updateOpsPanels(); return;
+    }
+    if (t.id === 'presetSelect') {
+      const pr = (FIELD_MAP.templates.presets || []).find(p => p.label === t.value);
+      if (pr) {
+        const cur = String(S.draft.templates || '');
+        setControlValue('templates', (cur.trim() ? cur.replace(/\s+$/, '') + '\n' : '') + pr.value);
+        markTuneTouched(); updateOpsPanels(); showToast(`已追加示例「${pr.label}」`, true);
+      }
+      t.value = '插入常用场景示例…'; return;
+    }
+    if (t.id === 'profileQuickSelect' && t.value) { loadProfileByName(t.value); return; }
+    if (t.id === 'importSnapFile' && t.files && t.files[0]) {
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const obj = JSON.parse(String(r.result || '{}'));
+          if (obj.target) { setControlValue('host', obj.target.host || '127.0.0.1'); setControlValue('port', String(obj.target.port || '514')); setControlValue('transport', obj.target.transport || 'udp'); }
+          if (obj.params) for (const f of ALL_FIELDS) if (obj.params[f.key] !== undefined && obj.params[f.key] !== null) setControlValue(f.key, String(obj.params[f.key]));
+          if (Array.isArray(obj.raw_payload_lines)) setControlValue('sample_raw', obj.raw_payload_lines.join('\n'));
+          if (obj.custom_vars && typeof obj.custom_vars === 'object') { S.customVars = Object.assign({}, obj.custom_vars); refreshCustomVarsUI(); }
+          S.sendMode = obj.mode === 'regen' ? 'regen' : 'raw';
+          S.isDemoRaw = false; S.dirty = true;
+          runAutoParse({ log: true }); closeOverlays();
+          showToast('回放 JSON 快照已载入，参数与原始字节已恢复', true);
+        } catch (err) { showToast('JSON 解析失败：' + err.message, false); }
+      };
+      r.readAsText(t.files[0]); return;
+    }
+  });
+
+  document.addEventListener('click', e => {
+    if (e.target.id === 'probeModal' || e.target.id === 'scriptModal') { closeOverlays(); return; }
+    if (e.target.hasAttribute('data-scrim') && e.target === e.target.closest('[data-scrim]')) { closeOverlays(); return; }
+    const el = e.target.closest('button, [data-act], #logBar, [data-pv-idx]'); if (!el) return;
+
+    const modeBtn = el.closest('[data-send-mode]');
+    if (modeBtn) { S.sendMode = modeBtn.getAttribute('data-send-mode'); if (S.sendMode === 'regen') refreshRegenSnapshot(); updateOpsPanels(); return; }
+    const act = el.getAttribute('data-act');
+    if (act) {
+      if (act === 'close-overlays' || act === 'close-modal') closeOverlays();
+      else if (act === 'toggle-logs') toggleLogs();
+      else if (act === 'open-adv') openDrawer('fullCfgDrawer');
+      else if (act === 'open-script') openScriptModal();
+      else if (act === 'reparse') manualImportSample();
+      else if (act === 'fill-demo') { S.isDemoRaw = false; setControlValue('sample_raw', S.demoRawSample); S.autoParse = true; const c = document.getElementById('autoParseChk'); if (c) c.checked = true; runAutoParse({ log: true }); showToast('示例报文已填入并自动解析', true); }
+      else if (act === 'toggle-tune') { S.tuneOpen = !S.tuneOpen; updateOpsPanels(); }
+      else if (act === 'apply-tune-regen') { S.sendMode = 'regen'; S.tuneDirty = false; refreshRegenSnapshot(); updateOpsPanels(); }
+      else if (act === 'reset-tune') { runAutoParse({ log: false }); S.tuneDirty = false; updateOpsPanels(); }
+      else if (act === 'htpl-default-5424') { setHeaderTemplateVal(HTPL_DEF_5424); }
+      else if (act === 'htpl-default-3164') { setHeaderTemplateVal(HTPL_DEF_3164); }
+      else if (act === 'htpl-from-raw') { const rp = currentRawPayload(); if (rp.ok) { setHeaderTemplateVal(rp.text); showToast('已将当前原始报文复制进模板输入框，可把字段替换为 {变量}', true); } else reportErr('暂无原始报文可复制'); }
+      else if (act === 'htpl-clear') { setHeaderTemplateVal(''); }
+      else if (act === 'htpl-apply-regen') { S.sendMode = 'regen'; S.tuneDirty = false; refreshRegenSnapshot(); updateOpsPanels(); }
+      else if (act === 'open-tune') { S.tuneOpen = true; updateOpsPanels(); setTimeout(() => { const t = document.getElementById('ctl-templates'); if (t) t.focus({ preventScroll: false }); }, 30); }
+      else if (act === 'cv-add') addCustomVar();
+      else if (act === 'line-prev') { S.rawLineIdx = Math.max(0, (S.rawLineIdx || 0) - 1); updateOpsPanels(); }
+      else if (act === 'line-next') { S.rawLineIdx = (S.rawLineIdx || 0) + 1; updateOpsPanels(); }
+      else if (act === 'copy-payload') { const f = currentFinalPayload(); if (f.ok) copyText(f.text, `已复制报文原文（${f.bytes} B，未改动任何字符）`); }
+      else if (act === 'copy-script-json') copyText(S.scriptJson, '已复制重放 JSON 快照');
+      else if (act === 'copy-script-env') copyText(S.scriptEnv, '已复制 KEY=VALUE 参数');
+      else if (act === 'download-script-json') {
+        const blob = new Blob([S.scriptJson], { type: 'application/json;charset=utf-8' }), a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = `syslog-replay-${S.draft.name || 'snapshot'}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      else if (act === 'copy-capture') copyText(captureCmd(), `已复制对端抓包命令：${captureCmd()}`);
+      else if (act === 'send-one-raw') sendOneRaw();
+      else if (act === 'confirm-to-send') {
+        const rawMode = S.sendMode === 'raw';
+        if (rawMode && !rawBytePayloads().length) { reportErr('请先粘贴一条现场报文'); return; }
+        if (!rawMode) { const b = buildSendConfig(S.draft); if (!b.ok) { reportErr(b.error); focusField(b.fieldKey); return; } refreshRegenSnapshot(); }
+        const port = parseInt(String(S.draft.port || ''), 10);
+        if (!Number.isInteger(port) || port < 1 || port > 65535) { reportErr('端口需为 1-65535 的整数'); focusField('port'); return; }
+        S.armed = true; updateOpsPanels();
+        document.getElementById('colDispatch').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        setTimeout(() => { const sb = document.getElementById('btn-start'); if (sb) sb.focus({ preventScroll: true }); }, 40);
+      }
+      else if (act === 'new-profile') newProfileFlow();
+      else if (act === 'export-logs') {
+        const blob = new Blob([S.logs.map(l => `[${l.level.toUpperCase()}] ${l.text}`).join('\n')], { type: 'text/plain;charset=utf-8' }), a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = `syslog-send-log-${Date.now()}.log`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      else if (act === 'copy-logs') copyText(S.logs.map(l => l.text).join('\n'), `已复制日志（${S.logs.length} 行）`);
+      else if (act === 'clear-logs') { S.logs = []; renderLog(); }
+      else if (act === 'spec-info') { S.modal = 'cmd'; renderModal(); }
+      return;
+    }
+
+    if (el.hasAttribute('data-form-action')) { runFormAction(el.getAttribute('data-form-action')); return; }
+    if (el.hasAttribute('data-inline-action')) { runFormAction(el.getAttribute('data-inline-action')); return; }
+    if (el.hasAttribute('data-mode-btn')) { setMode(el.getAttribute('data-mode-btn')); return; }
+    if (el.hasAttribute('data-cv-del')) { if (S.customVars) delete S.customVars[el.getAttribute('data-cv-del')]; refreshCustomVarsUI(); refreshRegenSnapshot(); updateOpsPanels(); return; }
+    if (el.hasAttribute('data-cvtok')) { insertTokenAtCursor('{' + el.getAttribute('data-cvtok') + '}'); updateOpsPanels(); return; }
+    if (el.hasAttribute('data-htok')) { insertHeaderToken(el.getAttribute('data-htok')); return; }
+    if (el.hasAttribute('data-token')) { insertTokenAtCursor(el.getAttribute('data-token')); updateOpsPanels(); return; }
+    if (el.hasAttribute('data-rate')) { setControlValue('max_rate', el.getAttribute('data-rate')); S.dirty = true; updateOpsPanels(); return; }
+    if (el.hasAttribute('data-act') === false && el.hasAttribute('data-pv-idx')) { S.previewSelected = +el.getAttribute('data-pv-idx'); document.getElementById('previewBodyInner').innerHTML = previewDrawerInnerHTML(); return; }
+    if (el.hasAttribute('data-pv-idx')) { S.previewSelected = +el.getAttribute('data-pv-idx'); document.getElementById('previewBodyInner').innerHTML = previewDrawerInnerHTML(); return; }
+    if (el.hasAttribute('data-replay-tx')) {
+      const rec = (S.txLedger || []).find(x => String(x.id) === el.getAttribute('data-replay-tx'));
+      if (rec) { for (const [k, v] of Object.entries(rec.draftSnap)) setControlValue(k, v); S.sendMode = rec.modeSnap; S.run.sent = 0; runStart(rec.draftSnap.name, rec.modeSnap === 'raw' && rec.mode !== '重生成批量'); }
+      return;
+    }
+    if (el.id === 'logBar' || el.closest('#logBar')) {
+      if (e.target.closest('button')) return;
+      toggleLogs(); return;
+    }
+    if (el.hasAttribute('data-prof-action')) {
+      const name = el.getAttribute('data-prof-name'), aid = el.getAttribute('data-prof-action'), found = S.profiles.find(x => x.p.name === name);
+      runFormAction(aid, { profileObj: found ? found.p : null, noLoad: aid === 'stop' || aid === 'delete_profile' }); return;
+    }
+    if (el.hasAttribute('data-prof-detail')) { loadProfileByName(el.getAttribute('data-prof-detail')); return; }
+    if (el.hasAttribute('data-cmd-idx')) { const it = cmdListItems()[+el.getAttribute('data-cmd-idx')]; closeOverlays(); if (it) it.fn(); return; }
+    if (el.hasAttribute('data-kv-copy')) { copyText(el.textContent, `已复制：${el.textContent}`); return; }
+  });
+
+  document.addEventListener('dblclick', e => {
+    const kv = e.target.closest('[data-copy-hover]'); if (kv) copyText(kv.textContent, `已复制：${kv.textContent}`);
+  });
+
+  const bind = (id, fn) => { const b = document.getElementById(id); if (b) b.addEventListener('click', fn); };
+  bind('themeToggleBtn', () => setTheme(S.theme === 'paper' ? 'rack' : 'paper'));
+  bind('cmdPaletteBtn', () => { if (S.modal === 'cmd') closeOverlays(); else { S.modal = 'cmd'; renderModal(); } });
+  document.addEventListener('click', e => { if (e.target && e.target.id === 'wmToggleBtn') { S.wmOpen = !S.wmOpen; updateOpsPanels(); } });
+  bind('overlayScrim', () => closeOverlays());
+}
+
+
+/* ===== Ops Field Replay Console 启动 ===== */
+(function boot() {
+  seedProfiles();
+  Object.assign(S, {
+    sendMode: 'raw', autoParse: true, rawLineIdx: 0, tuneOpen: false, tuneDirty: false, armed: false,
+    logOpen: false, wmOpen: false, lastParseMs: '0.00', txLedger: [], openDrawer: null, modal: null, cmdQuery: '', cmdSel: 0, customVars: {}
+  });
+  const demo = '<190>1 2026-12-24T10:21:33.123456+08:00 core-fw-02 filterd 4821 FW-FLOW [fw@48577 src="10.0.12.8" dst="203.0.113.66" dpt="443"] interface eth-7 blocked TCP handshake action=drop session=88231';
+  S.demoRawSample = demo;
+  S.draft.sample_raw = demo; S.isDemoRaw = true;
+  const ps = parseSampleLocal(demo);
+  S.parsed = ps;
+  for (const [k, v] of Object.entries(ps.fill)) S.draft[k] = String(v);
+  S.draft.bom = String(ps.bom);
+  S.lastParseMs = '0.08';
+  addLog('ok', `预载示例报文已本地解析（粘贴新报文将直接替换示例并毫秒级解析）`);
+  addLog('info', `运行模式：默认「原样字节」发送，报文头/BOM/正文不改动；计数仅代表本机写入`);
+
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('theme') === 'rack') S.theme = 'rack';
+  document.getElementById('appRoot').setAttribute('data-theme', S.theme);
+  const tt = document.getElementById('themeBtnText'); if (tt) tt.textContent = S.theme === 'rack' ? '亮' : '暗';
+
+  document.getElementById('overlayHost').innerHTML = renderOpsOverlaysHTML();
+  refreshRegenSnapshot();
+  setMode(qs.get('view') === 'list' ? 'list' : 'detail');
+  updateOpsPanels();
+  renderLog();
+  bindEvents();
+
+  const tick = () => { const c = document.getElementById('topClock'); if (c) { const d = new Date(); c.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; } };
+  tick(); setInterval(tick, 1000);
+
+  if (qs.get('fullcfg') === '1') openDrawer('fullCfgDrawer');
+  window.__FAPP__ = { S, runFormAction, sendOneRaw, runAutoParse, manualImportSample, setMode, setSendMode: m => { S.sendMode = m; if (m === 'regen') refreshRegenSnapshot(); updateOpsPanels(); }, updateOpsPanels, rawLinesOf, fnv1aHex, currentFinalPayload, openDrawer, closeOverlays, toggleLogs, buildSendConfig, runPreflight, loadProfileByName, focusField };
+})();
+
+</script>
+</body>
+</html>

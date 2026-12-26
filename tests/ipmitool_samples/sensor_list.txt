@@ -1,0 +1,8 @@
+CPU0 Temp        | 45.000     | degrees C  | ok    | na        | na        | na        | 85.000    | 90.000    | na
+CPU1 Temp        | 47.500     | degrees C  | ok    | na        | na        | na        | 85.000    | 90.000    | na
+Inlet Temp       | 24.000     | degrees C  | ok    | 0.000     | 3.000     | 5.000     | 38.000    | 42.000    | 47.000
+PSU1 Status      | 0x01       | discrete   | 0x01  | na        | na        | na        | na        | na        | na
+PSU2 Status      | 0x01       | discrete   | ns    | na        | na        | na        | na        | na        | na
+Fan 1            | 5200.000   | RPM        | ok    | 300.000   | 500.000   | 700.000   | na        | na        | na
+Fan 2            | 0.000      | RPM        | cr    | 300.000   | 500.000   | 700.000   | na        | na        | na
+Voltage 12V      | 12.100     | Volts      | ok    | 10.500    | 10.800    | 11.000    | 13.000    | 13.200    | 13.600

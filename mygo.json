@@ -1,0 +1,8 @@
+{
+  "name": "IT Ops Toolkit",
+  "identifier": "com.itops.toolkit",
+  "publisher": "itops",
+  "version": "1.0.0",
+  "main": "./cmd/toolbox",
+  "out": "build"
+}

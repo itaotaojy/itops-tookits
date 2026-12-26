@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>IT Ops Toolkit · 整体 UI 架构重设计三方案（V2 零删减）</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.48}::selection{background:rgba(76,154,255,.28)}
+.mono{font-family:"Cascadia Code","JetBrains Mono",Consolas,monospace;font-variant-numeric:tabular-nums}.num{font-variant-numeric:tabular-nums}
+/* ===== 原型外部导览条（clean=1 时不显示） ===== */
+.labbar{height:50px;background:#10151d;color:#dbe5f2;border-bottom:1px solid #273244;display:flex;align-items:center;gap:14px;padding:0 16px;font-size:12px;position:relative;z-index:50}
+.labbar .lab-brand{display:flex;align-items:center;gap:9px;font-weight:600;letter-spacing:.2px;padding-right:12px;border-right:1px solid #2b3647}.lab-badge{font-size:10px;padding:2px 6px;border:1px solid #3b4a61;border-radius:4px;color:#9cb2d0;font-weight:500}
+.lab-schemes{display:flex;background:#1a2330;border-radius:7px;padding:2px;gap:2px}.lab-schemes button{border:0;background:transparent;color:#9eacbf;padding:6px 12px;border-radius:5px;font-size:12px;font-weight:600}.lab-schemes button.active{background:#eef4ff;color:#142033;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.lab-scenes{display:flex;align-items:center;gap:4px;overflow:hidden;white-space:nowrap}.lab-scenes button{border:1px solid transparent;background:transparent;color:#9eacbf;padding:6px 9px;border-radius:5px;font-size:11.5px}.lab-scenes button:hover,.lab-scenes button.active{background:#202b3b;color:#fff;border-color:#303e53}
+.labbar .sp{flex:1}.lab-clean-btn{background:#1b2635;color:#c8d6ea;border:1px solid #33435a;border-radius:6px;padding:6px 10px;font-size:11.5px}
+body.is-clean .labbar{display:none}
+/* ===== 主题令牌 ===== */
+.app-window{--radius:7px;height:calc(100vh - 50px);min-height:560px;width:100%;background:var(--bg);color:var(--text);font-size:12.5px;line-height:1.45;position:relative;overflow:hidden}
+body.is-clean .app-window{height:100vh}
+.app-window.scheme-a{--bg:#0d141d;--surface:#131d29;--surface-2:#182433;--surface-3:#202e40;--line:#253447;--line-strong:#33465e;--text:#edf4fd;--text-2:#a6b5c8;--text-3:#718299;--accent:#4b9bff;--accent-soft:rgba(75,155,255,.14);--accent-text:#7ab7ff;--ok:#39d69a;--warn:#f2bf4b;--danger:#ff6f7f;--input-bg:#0e1621;--log-bg:#090f16;--log-text:#c6d4e6;--shadow:rgba(0,0,0,.45)}
+.app-window.scheme-a[data-theme="light"]{--bg:#eef2f7;--surface:#ffffff;--surface-2:#f5f7fb;--surface-3:#e8eef7;--line:#dce3ee;--line-strong:#c5d0df;--text:#172234;--text-2:#4d5c73;--text-3:#7c8a9f;--accent:#246fe5;--accent-soft:#e9f1ff;--accent-text:#1f5ec4;--ok:#15803d;--warn:#b45309;--danger:#d93045;--input-bg:#ffffff;--log-bg:#111a27;--log-text:#d5e2f2}
+.app-window.scheme-b{--bg:#f1f3f7;--surface:#ffffff;--surface-2:#f7f8fb;--surface-3:#eef1f7;--line:#e1e5ee;--line-strong:#cbd3e2;--text:#182236;--text-2:#4d5b73;--text-3:#7e8a9e;--accent:#2d5be3;--accent-soft:#ebf0ff;--accent-text:#244bc0;--ok:#13824f;--warn:#b96808;--danger:#d83347;--input-bg:#ffffff;--log-bg:#101827;--log-text:#cedbeb;--shadow:rgba(24,34,54,.16)}
+.app-window.scheme-b[data-theme="dark"]{--bg:#0f1520;--surface:#151e2c;--surface-2:#1b2637;--surface-3:#233044;--line:#29374b;--line-strong:#394b64;--text:#eaf0fa;--text-2:#a7b5c9;--text-3:#77869d;--accent:#5b8cff;--accent-soft:rgba(91,140,255,.16);--accent-text:#88adff;--ok:#40d49b;--warn:#f2bd55;--danger:#ff7183;--input-bg:#101925;--log-bg:#0a1018;--log-text:#cbd8ea}
+.app-window.scheme-c{--bg:#f1efe9;--surface:#fffdf9;--surface-2:#f8f6f0;--surface-3:#ece9e1;--line:#dfd9ce;--line-strong:#c8c0b2;--text:#202a27;--text-2:#515e59;--text-3:#808982;--accent:#0f6b5c;--accent-soft:#e2f1ec;--accent-text:#0c5b4e;--ok:#197a4e;--warn:#b46519;--danger:#c83d3d;--input-bg:#fffefa;--log-bg:#122521;--log-text:#d3e4de;--shadow:rgba(32,42,39,.16)}
+.app-window.scheme-c[data-theme="dark"]{--bg:#111917;--surface:#17231f;--surface-2:#1c2b26;--surface-3:#263832;--line:#2c3d37;--line-strong:#3d524a;--text:#ecf3ef;--text-2:#aabbb4;--text-3:#7f9189;--accent:#39b39d;--accent-soft:rgba(57,179,157,.15);--accent-text:#69cdb9;--ok:#47d69e;--warn:#f0bc58;--danger:#ff7777;--input-bg:#121d19;--log-bg:#0b1412;--log-text:#d2e3dc}
+/* ===== 通用小部件 ===== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 10px;border-radius:6px;border:1px solid var(--line-strong);background:var(--surface);color:var(--text-2);font-size:12px;font-weight:500;white-space:nowrap;transition:background .12s,border-color .12s,color .12s;line-height:1.1}
+.btn:hover{background:var(--surface-2);color:var(--text);border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}.btn.primary:hover{filter:brightness(1.07);color:#fff}
+.btn.danger{color:var(--danger);border-color:var(--line)}.btn.danger:hover{background:rgba(220,50,70,.1);border-color:var(--danger)}
+.btn.sm{height:25px;padding:0 8px;font-size:11px;border-radius:5px}.btn.ghost{background:transparent;border-color:transparent}.btn.ghost:hover{background:var(--surface-2);border-color:transparent}
+.icon-btn{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--text-3);flex-shrink:0}.icon-btn:hover{background:var(--surface-2);color:var(--text)}
+.chip{display:inline-flex;align-items:center;gap:4px;height:21px;padding:0 7px;border-radius:4px;background:var(--surface-2);border:1px solid var(--line);font-size:10.5px;color:var(--text-3);white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}.pill i{width:5px;height:5px;border-radius:50%;background:currentColor}.pill.running{color:var(--accent-text);background:var(--accent-soft)}.pill.success{color:var(--ok);background:rgba(25,160,105,.12)}.pill.failed{color:var(--danger);background:rgba(220,50,70,.12)}.pill.stopped,.pill.idle{color:var(--text-3);background:var(--surface-3)}
+.sep{width:1px;height:18px;background:var(--line);display:inline-block;margin:0 4px;flex-shrink:0}.spacer{flex:1}
+.kbd{font:10.5px "Cascadia Code",Consolas,monospace;border:1px solid currentColor;opacity:.6;border-radius:4px;padding:1px 5px;margin-left:6px}
+.tool-ico{width:28px;height:28px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent-text);flex-shrink:0}.tool-ico svg{width:15px;height:15px}
+/* ===== 表单组件（共享 Schema 渲染器） ===== */
+.form-pane{display:flex;flex-direction:column;min-height:0;min-width:0;height:100%;background:var(--surface)}
+.pane-head{height:39px;flex-shrink:0;display:flex;align-items:center;gap:8px;padding:0 13px;border-bottom:1px solid var(--line);background:var(--surface)}
+.pane-head .pane-title{font-size:12.5px;font-weight:650;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pane-head .pane-sub{font-size:11px;color:var(--text-3);white-space:nowrap}.pane-head .sp{min-width:4px}
+.form-scroll{flex:1;min-height:0;overflow:auto;padding:11px 14px 18px;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+.form-note{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:5px;background:var(--surface-2);border-left:2px solid var(--accent);color:var(--text-2);font-size:11.5px;line-height:1.5;margin-bottom:11px}.form-note svg{flex-shrink:0;margin-top:2px;color:var(--accent)}
+.form-section{margin-bottom:12px}.form-section + .form-section{padding-top:2px}.sec-head{display:flex;align-items:center;gap:8px;margin:0 0 8px;color:var(--text);font-size:12px;font-weight:650}.sec-index{font:10px "Cascadia Code",Consolas,monospace;color:var(--accent);background:var(--accent-soft);padding:2px 5px;border-radius:3px;font-weight:600}.sec-line{height:1px;background:var(--line);flex:1;margin-left:4px}.sec-count{font-size:10.5px;color:var(--text-3);font-weight:400}
+.section-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:9px;align-items:start}.field-wrap{min-width:0;grid-column:span 1}.field-wrap.wide{grid-column:1/-1}.field-row{grid-column:1/-1;display:flex;gap:10px;align-items:flex-start;min-width:0}.field-row .field-wrap{min-width:0}
+.f-label{font-size:11.5px;color:var(--text-2);font-weight:500;margin-bottom:4px;display:flex;align-items:center;gap:5px;line-height:1.3;white-space:normal}.f-key{font:10px "Cascadia Code",Consolas,monospace;color:var(--text-3);opacity:.78;margin-left:auto}
+.control,input.control,select.control,textarea.control{width:100%;background:var(--input-bg);color:var(--text);border:1px solid var(--line-strong);border-radius:5px;outline:none;transition:border-color .12s,box-shadow .12s}
+input.control,select.control{height:31px;padding:0 9px;font-size:12px}textarea.control{padding:7px 9px;font-size:12px;line-height:1.55;resize:vertical;font-family:inherit}textarea.control.code{font-family:"Cascadia Code",Consolas,monospace;font-size:11.5px}
+input.control:focus,select.control:focus,textarea.control:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}input.control::placeholder,textarea.control::placeholder{color:var(--text-3);opacity:.75}
+select.control{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--text-3) 50%),linear-gradient(135deg,var(--text-3) 50%,transparent 50%);background-position:calc(100% - 13px) 13px,calc(100% - 9px) 13px;background-size:4px 4px;background-repeat:no-repeat;padding-right:24px}
+.f-hint{font-size:10.5px;color:var(--text-3);margin-top:4px;line-height:1.4}
+.bool-box{height:31px;border:1px solid var(--line);border-radius:5px;background:var(--input-bg);padding:0 9px;display:flex;align-items:center;justify-content:space-between;color:var(--text-2);font-size:11.5px}.switch{position:relative;width:29px;height:17px;border-radius:10px;background:var(--line-strong);transition:.15s;display:inline-block;flex-shrink:0}.switch:after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}.switch.on{background:var(--accent)}.switch.on:after{left:14px}
+.inline-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.tpl-tools{margin-bottom:6px}.tpl-tools select{height:28px;font-size:11.5px}.vargroup{margin-top:6px}.vg-title{font-size:10.5px;color:var(--text-3);margin-bottom:4px}.token-row{display:flex;flex-wrap:wrap;gap:4px}.token{font:10.5px "Cascadia Code",Consolas,monospace;padding:2px 6px;border-radius:4px;border:1px solid var(--line);background:var(--surface-2);color:var(--accent-text)}.token:hover{border-color:var(--accent);background:var(--accent-soft)}
+.sample-preview{margin-top:7px;padding:7px 9px;border-radius:5px;background:var(--surface-2);border:1px dashed var(--line-strong);font-size:11px;color:var(--text-2)}.sample-preview .sp-title{font-size:10px;color:var(--text-3);margin-bottom:2px}.sample-preview .mono{word-break:break-all;line-height:1.45}
+details.help-box{margin-top:7px;border:1px solid var(--line);border-radius:5px;background:var(--surface-2);padding:5px 8px;font-size:11px;color:var(--text-2)}details.help-box summary{cursor:pointer;font-weight:600;color:var(--text-2)}details.help-box p{margin:4px 0;line-height:1.5;color:var(--text-3)}
+.adv-box{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}.adv-head{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:5px;background:var(--surface-2);cursor:pointer;border:1px solid var(--line);user-select:none}.adv-head:hover{border-color:var(--accent)}.adv-chev{transition:transform .15s;color:var(--text-3)}.adv-box.open .adv-chev{transform:rotate(90deg)}.adv-body{padding-top:10px}
+.form-actions{flex-shrink:0;border-top:1px solid var(--line);background:var(--surface);padding:8px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:49px}
+.action-status{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--text-3);min-width:110px}.status-dot{width:6px;height:6px;border-radius:50%;background:var(--ok)}.status-dot.busy{background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.form-btn-group{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto}
+.progress-inline{width:64px;height:4px;border-radius:2px;background:var(--surface-3);overflow:hidden}.progress-inline i{display:block;height:100%;background:var(--accent)}
+/* ===== Profiles 列表与表格、日志、树 ===== */
+.profiles-view{display:flex;flex-direction:column;height:100%;min-height:0;background:transparent}
+.prof-toolbar{display:flex;align-items:center;gap:9px;padding:10px 14px;flex-shrink:0;flex-wrap:wrap}.prof-count{font-size:12px;color:var(--text-2);font-weight:600}.prof-count span{color:var(--text-3);font-weight:400;margin-left:5px}.mini-input{height:30px;width:190px;border:1px solid var(--line-strong);background:var(--input-bg);color:var(--text);border-radius:5px;padding:0 9px;font-size:11.5px;outline:none}.mini-input:focus{border-color:var(--accent)}
+.prof-table-head{display:grid;grid-template-columns:minmax(210px,1fr) 96px minmax(150px,.65fr) auto;gap:12px;align-items:center;padding:7px 14px;font-size:11px;color:var(--text-3);border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--surface-2);font-weight:600}
+.profile-items{flex:1;min-height:0;overflow:auto;padding:6px 10px}.prof-row{display:grid;grid-template-columns:36px minmax(150px,1fr) 86px minmax(130px,.55fr) auto;gap:11px;align-items:center;padding:9px 10px;border-bottom:1px solid var(--line);border-radius:6px;margin-bottom:2px;transition:background .12s}.prof-row:hover{background:var(--surface-2)}.prof-row.selected{background:var(--accent-soft)}
+.prof-avatar{width:34px;height:34px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;background:var(--accent-soft);color:var(--accent-text)}
+.prof-title{font-size:12.5px;font-weight:650;color:var(--text);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prof-title:hover{color:var(--accent)}.prof-sub{font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}.prof-meta{display:flex;flex-wrap:wrap;gap:4px}.prof-actions{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap}
+.table-view{display:flex;flex-direction:column;height:100%;min-height:0;background:var(--surface)}
+.table-scroll{flex:1;min-height:0;overflow:auto}table.grid{width:100%;border-collapse:separate;border-spacing:0;font-size:11.5px}table.grid th{position:sticky;top:0;z-index:1;text-align:left;padding:8px 10px;background:var(--surface-2);color:var(--text-3);font-weight:600;font-size:11px;border-bottom:1px solid var(--line);white-space:nowrap}table.grid td{padding:7px 10px;border-bottom:1px solid var(--line);color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px}table.grid tr:hover td{background:var(--surface-2);color:var(--text)}table.grid td.mono{font-size:11px}
+.table-pager{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:6px 12px;border-top:1px solid var(--line);font-size:11px;color:var(--text-3);background:var(--surface);flex-shrink:0}
+.log-view{display:flex;flex-direction:column;height:100%;min-height:0;background:var(--log-bg);color:var(--log-text);border-radius:0;overflow:hidden}
+.log-view .pane-head{background:transparent;border-bottom:1px solid rgba(255,255,255,.09);color:#aebdd0}.log-view .pane-head .pane-title{color:#d7e3f2;font-size:11.5px}.log-view .pane-sub{color:#7e91a9}.log-lines{flex:1;min-height:0;overflow:auto;padding:7px 12px;font:11px/1.62 "Cascadia Code",Consolas,monospace}.log-line{white-space:nowrap;color:#b8c8dc}.log-line.ok{color:#4ade80}.log-line.warn,.log-line.alert{color:#fbbf24}.log-line.error{color:#fb7185}.log-line .lt{color:#64748b;margin-right:8px}.log-view .btn{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.13);color:#b8c8dc}.log-view .btn:hover{background:rgba(255,255,255,.11)}
+.tree-view{display:flex;flex-direction:column;height:100%;min-height:0;background:var(--surface)}.tree-list{flex:1;overflow:auto;padding:6px 8px}.tree-row{display:flex;align-items:center;gap:5px;padding:4px 6px;border-radius:4px;font-size:12px;cursor:pointer;color:var(--text)}.tree-row:hover{background:var(--surface-2)}.tree-row.sel{background:var(--accent-soft);color:var(--accent-text)}.tree-tg{width:18px;text-align:center;color:var(--text-3);font-size:11px}.tree-detail{font-size:11px;color:var(--text-3);margin-left:8px;font-family:Consolas,monospace}
+/* ===== 方案 A：多栏停靠工作台 ===== */
+.shell-a{display:grid;grid-template-columns:54px 216px minmax(0,1fr);height:100%;background:var(--bg)}
+.rail-a{background:#080d14;border-right:1px solid #1d2836;display:flex;flex-direction:column;align-items:center;padding:10px 0 8px;gap:8px;color:#8fa1b8}
+.rail-logo{width:36px;height:36px;border-radius:9px;background:#10263f;display:flex;align-items:center;justify-content:center;margin-bottom:8px;border:1px solid #1c3d64}.rail-logo img{width:28px;height:28px;object-fit:contain}
+.rail-btn{width:38px;height:38px;border-radius:8px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:#7f91a8;position:relative}.rail-btn:hover{background:#162130;color:#d7e5f8}.rail-btn.active{background:#183252;color:#6fb2ff}.rail-btn.active:before{content:"";position:absolute;left:-8px;top:9px;bottom:9px;width:3px;border-radius:2px;background:#4b9bff}.rail-badge{position:absolute;top:3px;right:2px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:#2f7df6;color:#fff;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.side-a{background:#101923;border-right:1px solid #223043;display:flex;flex-direction:column;min-height:0;color:#d7e1ef}.side-a .brand-strip{height:50px;padding:0 13px;display:flex;align-items:center;gap:9px;border-bottom:1px solid #1e2b3b}.side-a .brand-strip img{width:25px;height:25px;object-fit:contain}.side-a .brand-name{font-weight:700;font-size:13px;color:#f0f5fc;letter-spacing:.1px}.side-a .brand-sub{font-size:10px;color:#6f829b;margin-top:1px}.side-search{padding:9px 10px 5px}.side-search input{width:100%;height:29px;border-radius:5px;border:1px solid #26364b;background:#0b131d;color:#d7e1ef;padding:0 9px;font-size:11.5px;outline:none}
+.side-scroll{flex:1;min-height:0;overflow:auto;padding:2px 0 8px}.side-group-head{display:flex;align-items:center;gap:6px;padding:11px 13px 5px;font-size:10.5px;font-weight:650;color:#71849d;letter-spacing:.6px}.side-group-head .cnt{margin-left:auto;font-size:10px;color:#5e7089;font-weight:500}.tool-item{height:33px;margin:1px 8px;padding:0 9px;border-radius:5px;display:flex;align-items:center;gap:8px;color:#b7c5d8;font-size:12px;cursor:pointer;border:1px solid transparent}.tool-item:hover{background:#182536;color:#eef5ff}.tool-item.active{background:#1a3150;border-color:#24476f;color:#f4f8ff}.tool-item.active .t-ico{color:#66adff}.tool-item .t-ico{width:16px;color:#7f93ad;display:flex;align-items:center;flex-shrink:0}.tool-item .t-ico svg{width:15px;height:15px}.tool-item .t-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}.tool-item .t-tag{font-size:9.5px;color:#6f829b;background:#182434;border-radius:3px;padding:1px 4px}.run-dot{width:6px;height:6px;border-radius:50%;background:var(--ok);flex-shrink:0}
+.side-foot{padding:9px 12px;border-top:1px solid #1e2b3b;font-size:10.5px;color:#7d8fa8;display:flex;flex-direction:column;gap:4px}.health-line{display:flex;align-items:center;gap:6px}.health-line b{color:#b9c8da;font-weight:500;margin-left:auto}
+.main-a{display:flex;flex-direction:column;min-width:0;min-height:0}.topbar-a{height:44px;flex-shrink:0;background:var(--surface);border-bottom:1px solid var(--line);padding:0 12px;display:flex;align-items:center;gap:6px}.crumb{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-3);margin-left:4px;white-space:nowrap}.crumb b{color:var(--text);font-weight:600}.top-pill{height:28px;border-radius:6px;border:1px solid var(--line);background:var(--surface-2);color:var(--text-2);padding:0 9px;display:inline-flex;align-items:center;gap:6px;font-size:11px}.top-pill:hover{border-color:var(--accent);color:var(--text)}
+.content-head{min-height:51px;background:var(--surface);border-bottom:1px solid var(--line);padding:7px 16px;display:flex;align-items:center;gap:10px;flex-shrink:0}.content-head h1{font-size:16px;font-weight:700;margin:0;color:var(--text);letter-spacing:-.2px}.content-head .sub{font-size:11px;color:var(--text-3);margin-top:1px}.head-actions{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.page-tabs{display:flex;align-items:center;gap:2px;height:36px;background:var(--surface);border-bottom:1px solid var(--line);padding:0 16px;flex-shrink:0}.page-tab{height:36px;padding:0 13px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--text-3);font-size:12px;font-weight:550;display:flex;align-items:center;gap:6px}.page-tab:hover{color:var(--text)}.page-tab.active{color:var(--accent-text);border-bottom-color:var(--accent);font-weight:650}
+.work-body{flex:1;min-height:0;overflow:hidden;background:var(--bg)}.dock-rows{height:100%;display:flex;flex-direction:column;min-height:0}.dock-upper{flex:1;min-height:0;display:grid;border-bottom:1px solid var(--line)}.dock-cols{flex:1;min-height:0;display:grid}.dock-pane{min-height:0;min-width:0;border-right:1px solid var(--line);overflow:hidden}.dock-pane:last-child{border-right:0}.log-dock{height:154px;flex-shrink:0;min-height:100px;background:var(--log-bg);border-top:1px solid #263549}.seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:2px}.seg button{border:0;background:transparent;color:var(--text-3);padding:4px 9px;border-radius:4px;font-size:11px;font-weight:600}.seg button.active{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+/* ===== 方案 B：三栏主从工作台 ===== */
+.shell-b{display:grid;height:100%;min-height:0}.shell-b.has-obj{grid-template-columns:206px 276px minmax(0,1fr)}.shell-b.no-obj{grid-template-columns:206px minmax(0,1fr)}
+.b-nav{background:#131e33;color:#d7e1f2;border-right:1px solid #0f1829;display:flex;flex-direction:column;min-height:0}.b-brand{height:58px;padding:0 16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid rgba(255,255,255,.08)}.b-brand img{width:28px;height:28px;object-fit:contain}.b-brand .n{font-size:14px;font-weight:700;color:#fff;letter-spacing:.2px}.b-brand .s{font-size:10px;color:#8495b3;letter-spacing:1.2px;text-transform:uppercase;margin-top:1px}
+.b-nav-label{padding:16px 16px 6px;font-size:10px;font-weight:700;color:#7f91b1;letter-spacing:1.2px}.b-tool{height:35px;margin:1px 10px;padding:0 10px;border-radius:6px;display:flex;align-items:center;gap:9px;color:#c5d1e5;font-size:12.5px;cursor:pointer;position:relative}.b-tool:hover{background:rgba(255,255,255,.06);color:#fff}.b-tool.active{background:rgba(77,126,255,.19);color:#fff;font-weight:600}.b-tool.active:before{content:"";position:absolute;left:-10px;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;background:#5d8bff}.b-tool .b-ico{width:17px;color:#94a8cb;display:flex}.b-tool.active .b-ico{color:#7ea6ff}.b-tool .b-name{flex:1}.b-tool .b-meta{font-size:10px;color:#7c8ead}.b-bottom{margin-top:auto;padding:10px;border-top:1px solid rgba(255,255,255,.09)}.b-runtime{padding:8px 9px;border-radius:7px;background:rgba(255,255,255,.04);font-size:10.5px;color:#a8b8d2;line-height:1.7}.b-runtime span{float:right;color:#63dfb0}
+.b-objects{background:var(--surface-2);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0}.obj-head{padding:14px 14px 10px;border-bottom:1px solid var(--line);background:var(--surface)}.obj-title-row{display:flex;align-items:center;gap:8px}.obj-title{font-size:13px;font-weight:700;color:var(--text)}.obj-sub{font-size:10.5px;color:var(--text-3);margin-top:3px}.obj-search-row{display:flex;gap:6px;margin-top:10px}.obj-search-row input{flex:1;width:100%}.obj-filters{display:flex;gap:4px;margin-top:8px}.obj-filter{border:0;background:transparent;color:var(--text-3);font-size:10.5px;padding:3px 7px;border-radius:4px}.obj-filter.active{background:var(--accent-soft);color:var(--accent-text);font-weight:600}
+.obj-list{flex:1;min-height:0;overflow:auto;padding:6px}.obj-card{padding:10px 10px;border-radius:6px;margin-bottom:3px;border:1px solid transparent;cursor:pointer;position:relative}.obj-card:hover{background:var(--surface)}.obj-card.selected{background:var(--surface);border-color:var(--line);box-shadow:0 2px 8px rgba(20,32,55,.06)}.obj-card.selected:before{content:"";position:absolute;left:-1px;top:9px;bottom:9px;width:3px;border-radius:2px;background:var(--accent)}.obj-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px}.obj-card-title{font-size:12px;font-weight:650;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.obj-card-sub{font-size:10.5px;color:var(--text-3);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:Consolas,monospace}.obj-card-meta{display:flex;gap:4px;margin-top:7px;flex-wrap:wrap}.obj-actions-strip{border-top:1px solid var(--line);background:var(--surface);padding:9px 10px;flex-shrink:0}.obj-actions-label{font-size:10px;color:var(--text-3);margin-bottom:6px;display:flex;justify-content:space-between}.obj-actions-btns{display:flex;flex-wrap:wrap;gap:5px}
+.b-main{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--bg)}.b-topbar{height:44px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 16px;gap:8px;flex-shrink:0}.b-toolhead{background:var(--surface);padding:11px 18px 0;border-bottom:1px solid var(--line);flex-shrink:0}.b-tool-title-row{display:flex;align-items:flex-start;gap:11px}.b-tool-title-row h1{font-size:18px;font-weight:700;margin:0;color:var(--text);letter-spacing:-.3px}.b-tool-title-row p{margin:3px 0 0;font-size:11.5px;color:var(--text-3)}.b-toolhead .page-tabs{border:0;height:34px;margin:7px -18px -1px;padding:0 18px}.b-toolhead .page-tab{height:34px}
+.b-detail{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}.b-detail-main{flex:1;min-height:0;display:grid}.b-right-stack{min-height:0;min-width:0;display:grid;grid-template-rows:minmax(0,1.45fr) minmax(110px,1fr);border-left:1px solid var(--line)}.b-right-stack>*{min-height:0;overflow:hidden;border-bottom:1px solid var(--line)}.b-right-stack>*:last-child{border-bottom:0}
+/* ===== 方案 C：领域门户 + 控制台甲板 ===== */
+.shell-c{display:grid;grid-template-rows:52px 39px minmax(0,1fr);height:100%;background:var(--bg)}.c-global{background:#14352e;color:#e9f3ef;display:flex;align-items:center;padding:0 18px;gap:12px;position:relative;z-index:20}.c-brand{display:flex;align-items:center;gap:9px;padding-right:14px;border-right:1px solid rgba(255,255,255,.15)}.c-brand img{width:27px;height:27px;object-fit:contain}.c-brand span{font-size:13.5px;font-weight:700;color:#fff;letter-spacing:.2px}.domain-btn{height:32px;padding:0 11px;border-radius:6px;border:1px solid transparent;background:transparent;color:#c8ddd6;font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:6px}.domain-btn:hover,.domain-btn.open{background:rgba(255,255,255,.11);color:#fff;border-color:rgba(255,255,255,.13)}.c-search{margin-left:10px;width:min(330px,25vw);height:30px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.18);color:#bfd3cc;display:flex;align-items:center;padding:0 10px;gap:7px;font-size:11px;cursor:pointer}.c-search span{flex:1}.c-task-btn{height:30px;border-radius:6px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#eef7f3;padding:0 10px;font-size:11.5px;display:flex;align-items:center;gap:6px}.c-icon-btn{width:30px;height:30px;border-radius:6px;border:1px solid transparent;background:transparent;color:#cfe3dc;display:flex;align-items:center;justify-content:center}.c-icon-btn:hover{background:rgba(255,255,255,.12)}
+.c-ribbon{background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:4px;padding:0 14px;overflow-x:auto;scrollbar-width:none;white-space:nowrap}.ribbon-group{display:flex;align-items:center;gap:2px}.ribbon-glabel{font-size:10px;font-weight:700;color:var(--text-3);margin-right:5px;letter-spacing:.4px}.ribbon-tool{height:27px;padding:0 9px;border-radius:5px;border:1px solid transparent;background:transparent;color:var(--text-2);font-size:11.5px;display:inline-flex;align-items:center;gap:5px;font-weight:500}.ribbon-tool:hover{background:var(--surface-2);color:var(--text)}.ribbon-tool.active{background:var(--accent-soft);color:var(--accent-text);border-color:var(--accent);font-weight:650}.ribbon-sep{height:17px;width:1px;background:var(--line);margin:0 8px;flex-shrink:0}
+.c-body{display:flex;flex-direction:column;min-height:0;min-width:0}.c-toolhead{height:50px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 18px;gap:12px;flex-shrink:0}.c-toolhead h1{font-size:16px;font-weight:700;margin:0;color:var(--text)}.c-toolhead .t-desc{font-size:11px;color:var(--text-3);margin-top:1px}.c-toolhead .page-tabs{border:0;height:50px;background:transparent;margin-left:12px}.c-toolhead .page-tab{height:50px}.c-action-deck{min-height:47px;background:var(--surface-2);border-bottom:1px solid var(--line);padding:7px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-shrink:0}.deck-kicker{font-size:10px;font-weight:700;color:var(--accent-text);background:var(--accent-soft);padding:3px 6px;border-radius:4px;letter-spacing:.6px}.c-canvas{flex:1;min-height:0;padding:10px;display:grid;gap:10px;background:var(--bg)}.deck-panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden;min-height:0;min-width:0;box-shadow:0 1px 2px rgba(20,30,25,.03)}.deck-panel.form-pane{height:100%}.c-mega{position:fixed;top:48px;z-index:80;width:530px;background:var(--surface);border:1px solid var(--line-strong);border-radius:10px;box-shadow:0 18px 48px rgba(0,0,0,.2);padding:14px;color:var(--text)}.mega-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.mega-item{padding:10px;border-radius:7px;border:1px solid var(--line);cursor:pointer;display:flex;gap:9px;background:var(--surface)}.mega-item:hover{border-color:var(--accent);background:var(--accent-soft)}.mega-item b{display:block;font-size:12.5px;color:var(--text)}.mega-item p{margin:3px 0 0;font-size:10.5px;color:var(--text-3);line-height:1.4}
+/* ===== 设置中心（三架构统一完整 6 模块，外观容器各自适配） ===== */
+.settings-view{height:100%;overflow:auto;padding:16px 18px 28px;background:var(--bg)}.settings-inner{max-width:1240px;margin:0 auto}.settings-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:14px;flex-wrap:wrap}.settings-hero h1{margin:0;font-size:21px;font-weight:700;color:var(--text);letter-spacing:-.4px}.settings-hero p{margin:4px 0 0;color:var(--text-3);font-size:12px}.anchor-nav{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:14px}.anchor-nav button{border:1px solid var(--line);background:var(--surface);color:var(--text-2);height:28px;padding:0 10px;border-radius:5px;font-size:11.5px}.anchor-nav button:hover{border-color:var(--accent);color:var(--accent-text)}
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}.set-card{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden}.set-card.full{grid-column:1/-1}.set-head{padding:12px 15px 9px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;gap:10px}.set-num{font:11px "Cascadia Code",Consolas,monospace;font-weight:600;color:var(--accent-text);background:var(--accent-soft);padding:2px 6px;border-radius:4px}.set-head h3{margin:0;font-size:13.5px;font-weight:700;color:var(--text)}.set-head p{margin:3px 0 0;font-size:11px;color:var(--text-3);line-height:1.5}.set-body{padding:12px 15px}.path-row{display:flex;gap:7px;align-items:center}.path-row input{flex:1;width:100%}.path-bar{padding:8px 10px;border-radius:5px;background:var(--surface-2);border:1px solid var(--line);font-size:11.5px;color:var(--text-2);font-family:Consolas,monospace;margin-bottom:9px;display:flex;align-items:center;justify-content:space-between;gap:8px}.plugin-row{display:grid;grid-template-columns:minmax(130px,1fr) 90px auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}.plugin-row:first-child{border-top:0}.plugin-name{font-weight:650;color:var(--text);font-size:12px}.plugin-desc{font-size:11px;color:var(--text-3);margin-top:2px}.plugin-ops{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}.warn-banner{padding:8px 10px;border-radius:5px;background:rgba(210,145,20,.12);color:var(--warn);font-size:11px;margin:8px 0;line-height:1.5}.app-log-box{height:150px;overflow:auto;background:var(--log-bg);color:var(--log-text);border-radius:6px;padding:8px 10px;font:11px/1.55 Consolas,monospace;white-space:pre-wrap;user-select:text;margin-top:8px}.about-table{border:1px solid var(--line);border-radius:6px;overflow:hidden}.about-row{display:grid;grid-template-columns:130px minmax(0,1fr);border-bottom:1px solid var(--line)}.about-row:last-child{border-bottom:0}.about-row>div{padding:8px 10px;font-size:11.5px}.about-row>div:first-child{background:var(--surface-2);color:var(--text-3);font-weight:600}.about-row .mono{user-select:all;color:var(--text-2);white-space:nowrap;overflow-x:auto}
+/* ===== 架构蓝图与完整性清单页 ===== */
+.blueprint-page{height:100%;overflow:auto;background:#f4f6fa;color:#182236;padding:22px 26px 36px;font-family:"Segoe UI","Microsoft YaHei UI",sans-serif}.bp-inner{max-width:1320px;margin:0 auto}.bp-hero{background:linear-gradient(135deg,#ffffff 0%,#f0f5ff 100%);border:1px solid #dce4f2;border-radius:12px;padding:22px 24px;margin-bottom:16px}.bp-kicker{font-size:11px;font-weight:700;color:#2d5be3;letter-spacing:1.2px;text-transform:uppercase}.bp-hero h1{font-size:26px;margin:7px 0 8px;letter-spacing:-.6px;color:#142033}.bp-hero p{margin:0;color:#56657d;font-size:13px;line-height:1.65;max-width:980px}.bp-badges{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}.bp-badges span{padding:5px 9px;border-radius:5px;background:#fff;border:1px solid #d7e2f2;color:#2a436b;font-size:11.5px;font-weight:600}
+.bp-arch-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px}.bp-card{background:#fff;border:1px solid #dde4ef;border-radius:10px;padding:16px;display:flex;flex-direction:column}.bp-card.rec{border-color:#8cb1ff;box-shadow:0 0 0 3px rgba(45,91,227,.06)}.bp-card h3{margin:0;font-size:16px;color:#172033}.bp-card .pos{font-size:11.5px;color:#6d7b91;margin:4px 0 11px}.wire{height:150px;border-radius:7px;background:#101824;border:1px solid #26344b;padding:7px;display:grid;gap:4px;margin-bottom:11px;overflow:hidden}.wire div{border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:8.5px;color:#bcd0ee;font-family:Consolas,monospace;border:1px solid rgba(255,255,255,.09)}.bp-list{margin:0;padding:0;list-style:none;font-size:11.5px;color:#46546a;line-height:1.55}.bp-list li{padding:5px 0;border-top:1px solid #edf0f6}.bp-list li b{color:#1d2a3f}.bp-card .btn{margin-top:auto;align-self:flex-start;height:32px;padding:0 12px}
+.bp-section{background:#fff;border:1px solid #dde4ef;border-radius:10px;margin-bottom:14px;overflow:hidden}.bp-sec-head{padding:14px 18px;border-bottom:1px solid #e6ebf3;display:flex;align-items:center;justify-content:space-between;gap:10px}.bp-sec-head h2{margin:0;font-size:15px;color:#172033}.bp-sec-head span{font-size:11.5px;color:#748199}.bp-body{padding:15px 18px}.stat-strip{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin-bottom:14px}.stat-box{background:#fff;border:1px solid #dfe6f1;border-radius:8px;padding:12px}.stat-box b{display:block;font-size:23px;color:#1f49c7;letter-spacing:-.6px}.stat-box span{font-size:11px;color:#69778d}.bp-table-wrap{overflow:auto}table.bp-table{width:100%;border-collapse:collapse;font-size:11.5px;min-width:980px}table.bp-table th{text-align:left;background:#f6f8fb;color:#55647b;padding:9px 10px;border-bottom:1px solid #dfe6f1;font-weight:650;white-space:nowrap}table.bp-table td{padding:9px 10px;border-bottom:1px solid #edf1f6;color:#34435a;vertical-align:top;line-height:1.55}table.bp-table code{font:10.5px Consolas,monospace;background:#f0f4fa;padding:1px 4px;border-radius:3px;color:#284b8f}.big-wire{height:300px;background:#0f1723;border:1px solid #2c3b52;border-radius:9px;padding:12px;display:grid;gap:7px}.big-wire div{border-radius:5px;border:1px solid rgba(125,168,255,.25);background:rgba(64,112,190,.13);color:#cfe0fb;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:11px;font-family:Consolas,"Microsoft YaHei",monospace}.big-wire div span{font-size:10px;color:#8fa8ce;margin-top:4px}
+.pseudo{background:#111a28;color:#d4e3f7;border-radius:7px;padding:13px 15px;font:11.5px/1.65 Consolas,monospace;overflow:auto;margin:0}.tag-mini{display:inline-block;font-size:10px;padding:1px 5px;border-radius:3px;background:#eef3fc;color:#355ca8;margin:1px 2px 1px 0}
+/* ===== 浮层、任务中心、Toast ===== */
+.overlay-backdrop{position:fixed;inset:0;background:rgba(6,11,19,.52);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(2px)}.modal-panel{width:min(760px,94vw);max-height:86vh;background:var(--surface);color:var(--text);border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 24px 70px rgba(0,0,0,.38);display:flex;flex-direction:column;overflow:hidden}.modal-head{padding:13px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px}.modal-body{padding:14px 16px;overflow:auto;min-height:0}.modal-foot{padding:10px 16px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:7px}.palette-panel{width:min(650px,94vw)}.palette-input{height:42px;border:0;border-bottom:1px solid var(--line);background:var(--input-bg);color:var(--text);padding:0 16px;font-size:14px;outline:none;width:100%}.palette-list{max-height:420px;overflow:auto;padding:7px}.palette-item{padding:9px 10px;border-radius:6px;display:flex;align-items:center;gap:10px;cursor:pointer}.palette-item:hover,.palette-item.active{background:var(--accent-soft)}.palette-item b{font-size:12.5px;color:var(--text)}.palette-item span{font-size:10.5px;color:var(--text-3);margin-left:auto}.code-block{background:var(--log-bg);color:var(--log-text);padding:12px;border-radius:7px;font:12px/1.65 Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+.task-drawer{position:fixed;top:0;right:0;bottom:0;width:370px;background:var(--surface);color:var(--text);border-left:1px solid var(--line-strong);box-shadow:-16px 0 45px rgba(0,0,0,.22);z-index:210;display:flex;flex-direction:column}.task-drawer .pane-head{height:50px;padding:0 16px}.task-list{padding:10px 12px;overflow:auto}.task-item{border:1px solid var(--line);border-radius:8px;padding:11px;margin-bottom:8px;background:var(--surface)}.task-item h4{margin:0;font-size:12.5px;display:flex;align-items:center;justify-content:space-between}.task-item p{margin:5px 0;font-size:11px;color:var(--text-3)}.task-progress{height:4px;border-radius:3px;background:var(--surface-3);overflow:hidden;margin:8px 0}.task-progress i{display:block;height:100%;background:var(--accent)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:300;background:#162335;color:#eef5ff;border:1px solid #344c6d;border-radius:8px;padding:9px 14px;font-size:12px;box-shadow:0 10px 30px rgba(0,0,0,.28);max-width:80vw;display:flex;align-items:center;gap:8px}.toast.ok{border-left:3px solid #39d69a}.toast.warn{border-left:3px solid #f2bf4b}
+@media(max-width:1280px){.shell-a{grid-template-columns:50px 190px minmax(0,1fr)}.shell-b.has-obj{grid-template-columns:190px 240px minmax(0,1fr)}.shell-b.no-obj{grid-template-columns:190px minmax(0,1fr)}.prof-row{grid-template-columns:32px minmax(120px,1fr) 76px auto}.prof-row .prof-meta{display:none}.c-ribbon .ribbon-glabel{display:none}.f-key{display:none}.section-grid{column-gap:9px}.btn{padding:0 8px}}
+
+/* ===== V2 视觉复核修正 ===== */
+.sp{flex:1}
+.f-key{display:none}
+.work-body{display:flex;flex-direction:column}
+.dock-cols{height:100%;flex:1;min-height:0}
+.c-canvas{height:100%}
+.log-lines{overflow-x:hidden}
+.log-line{overflow:hidden;text-overflow:ellipsis}
+.pseudo{white-space:pre-wrap}
+.b-nav button.b-tool{background:transparent;border:0;width:calc(100% - 20px);color:#c5d1e5;text-align:left}
+.b-nav button.b-tool:hover{background:rgba(255,255,255,.06);color:#fff}
+.b-nav button.b-tool.active{background:rgba(77,126,255,.19);color:#fff}
+.b-nav-label{display:flex;align-items:center;justify-content:space-between}
+.b-nav-label .cnt{color:#6f82a3;font-weight:500}
+.blueprint-page .btn{background:#ffffff;color:#33435a;border-color:#d4deed}
+.blueprint-page .btn:hover{background:#f2f6fc;color:#172033;border-color:#9bb7e8}
+.blueprint-page .btn.primary{background:#2d5be3;color:#ffffff;border-color:#2d5be3}
+.scheme-c .blueprint-page .btn.primary{background:#0f6b5c;border-color:#0f6b5c}
+.result-browser{height:100%;display:flex;flex-direction:column;background:var(--bg)}
+.query-bar-pane{flex-shrink:0;background:var(--surface);border-bottom:1px solid var(--line);padding:9px 14px 11px}
+.query-bar-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.query-bar-fields{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.query-bar-fields .qf{flex:1 1 190px;max-width:340px;min-width:175px}
+.query-bar-actions{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding-bottom:1px}
+.result-body{flex:1;min-height:0;overflow:hidden}
+.side-log-stack{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--log-bg);min-height:0}
+.preview-deck{background:var(--surface-2);border-bottom:1px solid var(--line);color:var(--text);padding:10px 12px}
+.pd-head{display:flex;align-items:center;gap:7px;margin-bottom:7px;font-size:12px;font-weight:650}
+.pd-packet{background:var(--log-bg);color:var(--log-text);border-radius:5px;padding:7px 9px;font:10.5px/1.5 Consolas,monospace;margin-bottom:7px;word-break:break-all}
+.pd-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pd-metric{padding:5px 7px;border-radius:5px;background:var(--surface);border:1px solid var(--line);min-width:0}
+.pd-metric b{display:block;font-size:11px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pd-metric span{font-size:9.5px;color:var(--text-3)}
+
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ---- core ----
+/* ================= 数据、状态与通用原语 ================= */
+const TOOL_SCHEMA = [{"actionLabels":{},"actionLong":{},"actionPage":{},"group":"parse","icon":"mib","id":"mib-parse","kind":"builtin","name":"MIB 解析","order":1,"pages":[{"id":"tasks","title":"解析任务","views":[{"form":{"advancedTitle":"","buttons":[{"actionId":"parse","danger":false,"label":"开始解析","primary":true},{"actionId":"cancel","danger":true,"label":"取消当前解析","primary":false}],"fields":[{"advanced":false,"default":"","height":0,"help":"","hint":"","inlineActions":[],"key":"source","kind":"text","label":"目录 / 文件路径","options":[],"optionsFn":"","placeholder":"例如 mib-parser\\tmp\\all_mibs","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"true","height":0,"help":"","hint":"","inlineActions":[],"key":"no_http","kind":"bool","label":"禁止网络下载依赖（--no-http）","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0}],"note":"输入 MIB 文件目录（递归解析 *.mib / *.txt 等）或单个文件路径。Python 解释器在设置页配置。"},"id":"task-form","kind":"form","title":"发起解析"},{"id":"profiles","kind":"profiles","profiles":{"actions":[{"actionId":"query","danger":false,"label":"查看结果","loadEntry":true,"primary":true},{"actionId":"delete_task","danger":true,"label":"删除","primary":false}],"empty":"（暂无解析任务；点击「新建任务」填写 MIB 路径并开始解析）","newLabel":"新建任务"},"title":"解析任务"},{"id":"task-log","kind":"log","logTitle":"解析日志","title":"解析日志"}]},{"id":"results","title":"结果浏览","views":[{"form":{"advancedTitle":"","buttons":[{"actionId":"query","danger":false,"label":"查询","primary":true},{"actionId":"export_csv","danger":false,"label":"导出 CSV","primary":false},{"actionId":"export_json","danger":false,"label":"导出 JSON","primary":false}],"fields":[{"advanced":false,"default":"","height":0,"help":"","hint":"","inlineActions":[],"key":"task_id","kind":"enum","label":"解析任务","options":["1 · D:/mibs/huawei","2 · D:/mibs/cisco","3 · tests/mibs_sample"],"optionsFn":"taskOptions","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"","height":0,"help":"","hint":"","inlineActions":[],"key":"search","kind":"text","label":"搜索（名称 / OID / 模块）","options":[],"optionsFn":"","placeholder":"例如 ifType","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0}],"note":""},"id":"result-form","kind":"form","title":"查询条件"},{"id":"result-table","kind":"table","table":{"columns":[{"align":"","title":"对象名称","width":240},{"align":"","title":"OID","width":220},{"align":"","title":"数据类型","width":100},{"align":"","title":"模块","width":110},{"align":"","title":"描述","width":0}],"empty":"（先在上方选择任务并点击查询；或该任务没有匹配的 OID）","pageSize":50,"sourceDriven":true},"title":"OID 条目"}]},{"id":"tree","title":"OID 树","views":[{"form":{"advancedTitle":"","buttons":[{"actionId":"query","danger":false,"label":"加载树","primary":true}],"fields":[{"advanced":false,"default":"","height":0,"help":"","hint":"","inlineActions":[],"key":"task_id","kind":"enum","label":"解析任务","options":["1 · D:/mibs/huawei","2 · D:/mibs/cisco","3 · tests/mibs_sample"],"optionsFn":"taskOptions","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0}],"note":""},"id":"tree-form","kind":"form","title":"选择任务"},{"id":"oid-tree","kind":"tree","title":"OID 树","tree":{"selectable":true,"title":"OID 前缀树"}}]}]},{"actionLabels":{},"actionLong":{},"actionPage":{},"group":"parse","icon":"syslog","id":"syslog-parse","kind":"builtin","name":"Syslog 解析","order":2,"pages":[{"id":"parse","title":"Syslog 解析","views":[{"id":"profiles","kind":"profiles","profiles":{"actions":[{"actionId":"query","danger":false,"label":"查看结果","loadEntry":true,"primary":true},{"actionId":"delete_run","danger":true,"label":"删除","primary":false}],"empty":"（暂无解析批次；点击「新建任务」填写日志路径并开始解析）","newLabel":"新建任务"},"title":"解析批次"},{"form":{"advancedTitle":"","buttons":[{"actionId":"parse","danger":false,"label":"开始解析","primary":true},{"actionId":"cancel","danger":true,"label":"取消","primary":false},{"actionId":"query","danger":false,"label":"查询","primary":false},{"actionId":"export_csv","danger":false,"label":"导出 CSV","primary":false},{"actionId":"export_json","danger":false,"label":"导出 JSON","primary":false}],"fields":[{"advanced":false,"default":"","height":0,"help":"","hint":"","inlineActions":[],"key":"source","kind":"text","label":"日志文件 / 目录","options":[],"optionsFn":"","placeholder":"D:\\logs\\syslog 或 D:\\logs\\mixed.log","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"","height":0,"help":"","hint":"解析完成后自动切到本次批次；「查询」按钮按此批次刷新表格","inlineActions":[],"key":"run_id","kind":"enum","label":"查看批次（运行记录）","options":["#128 · 2026-12-24 09:42 · syslog-core.log","#127 · 2026-12-24 08:15 · access.log","#126 · 2026-12-23 22:10 · edge-fw.log"],"optionsFn":"runOptions","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"全部","height":0,"help":"","hint":"","inlineActions":[],"key":"severity","kind":"enum","label":"严重度过滤","options":["全部","0 · emerg","1 · alert","2 · crit","3 · err","4 · warning","5 · notice","6 · info","7 · debug"],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"","height":0,"help":"","hint":"","inlineActions":[],"key":"search","kind":"text","label":"关键字（主机 / 标签 / 内容）","options":[],"optionsFn":"","placeholder":"例如 BGP 或 rt-01","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0}],"note":"填写日志文件或目录（目录下 *.log / *.txt / 无扩展名文件），解析 RFC3164 与 RFC5424 格式，结果写入数据库后可在下方表格按运行批次分页查看。"},"id":"parse-form","kind":"form","title":"解析配置"},{"id":"event-table","kind":"table","table":{"columns":[{"align":"","title":"时间","width":170},{"align":"","title":"主机","width":120},{"align":"","title":"Facility","width":80},{"align":"","title":"Severity","width":80},{"align":"","title":"标签","width":90},{"align":"","title":"内容","width":0}],"empty":"（暂无解析结果；在上方填写日志路径后点击「开始解析」）","pageSize":50,"sourceDriven":true},"title":"解析结果（syslog_events）"},{"id":"parse-log","kind":"log","logTitle":"解析运行日志","title":"解析运行日志"}]}]},{"actionLabels":{},"actionLong":{},"actionPage":{},"group":"parse","icon":"syslog","id":"syslog-template","kind":"builtin","name":"Syslog 模板","order":3,"pages":[{"id":"template","title":"模板解析","views":[{"id":"tpl-profiles","kind":"profiles","profiles":{"actions":[{"actionId":"probe","danger":false,"label":"预解析模板","loadEntry":true,"primary":true},{"actionId":"test","danger":false,"label":"解析验证","loadEntry":true,"primary":false},{"actionId":"save","danger":false,"label":"保存模板","loadEntry":true,"primary":false},{"actionId":"delete_profile","danger":true,"label":"删除","primary":false}],"empty":"（暂无模板配置档；粘贴一条日志字符串后点击「预解析模板」）","newLabel":"新建模板"},"title":"模板配置档"},{"form":{"advancedTitle":"","buttons":[{"actionId":"probe","danger":false,"label":"预解析模板","primary":true},{"actionId":"test","danger":false,"label":"解析验证","primary":false},{"actionId":"save","danger":false,"label":"保存模板","primary":false},{"actionId":"delete_profile","danger":true,"label":"删除模板","primary":false}],"fields":[{"advanced":false,"default":"","height":0,"help":"","hint":"","inlineActions":[],"key":"name","kind":"text","label":"模板名称","options":[],"optionsFn":"","placeholder":"例如 路由器 BGP 日志","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"","height":0,"help":"","hint":"粘贴一条 syslog 报文；不读取文件。也可粘贴多行，每行一条样例。","inlineActions":[],"key":"sample","kind":"textarea","label":"日志字符串","options":[],"optionsFn":"","placeholder":"\u003c190>Dec 22 10:00:01 rt-01 BGP: neighbor 10.0.0.2 went to Established","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"","height":0,"help":"","hint":"占位符 {name:type}；type：word/num/ip/host/date/time/ts/rest/sd；可选片段 [@...@]；字面花括号 {{ }}。","inlineActions":[],"key":"template","kind":"textarea","label":"解析模板","options":[],"optionsFn":"","placeholder":"\u003c{pri:num}>{ts:ts} {host:host} {tag:word}[@[{pid:num}]@]: {msg:rest}","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0}],"note":"在「日志字符串」里粘贴一条待解析的 syslog 报文（不读取文件）。「预解析模板」按其命中的标准格式（RFC3164 / RFC5424）自动生成初步模板，可在下方手动修改占位符；「解析验证」用当前模板回解析这条字符串，结果显示在下方表格。"},"id":"tpl-form","kind":"form","title":"模板编辑"},{"id":"tpl-table","kind":"table","table":{"columns":[{"align":"","title":"#","width":50},{"align":"","title":"匹配","width":70},{"align":"","title":"字段映射","width":320},{"align":"","title":"原始报文","width":0}],"empty":"（暂无验证结果；粘贴日志字符串后点击「解析验证」）","pageSize":50,"sourceDriven":true},"title":"验证结果（逐行匹配）"},{"id":"tpl-log","kind":"log","logTitle":"模板运行日志","title":"模板运行日志"}]}]},{"actionLabels":{},"actionLong":{},"actionPage":{},"group":"parse","icon":"ipmi","id":"ipmi-parse","kind":"builtin","name":"IPMI 解析","order":3,"pages":[{"id":"parse","title":"IPMI 解析","views":[{"id":"profiles","kind":"profiles","profiles":{"actions":[{"actionId":"query","danger":false,"label":"查看结果","loadEntry":true,"primary":true},{"actionId":"delete_run","danger":true,"label":"删除","primary":false}],"empty":"（暂无采集批次；点击「新建任务」填写采集参数并开始采集）","newLabel":"新建任务"},"title":"采集批次"},{"form":{"advancedTitle":"","buttons":[{"actionId":"start","danger":false,"label":"开始采集","primary":true},{"actionId":"cancel","danger":true,"label":"取消","primary":false},{"actionId":"probe","danger":false,"label":"连通性探测","primary":false},{"actionId":"query","danger":false,"label":"查询","primary":false},{"actionId":"export_csv","danger":false,"label":"导出 CSV","primary":false}],"fields":[{"advanced":false,"default":"local","height":0,"help":"","hint":"local = 本机 KCS 通道；bmc = 通过 LAN 连接远端 BMC（-I lanplus）","inlineActions":[],"key":"mode","kind":"enum","label":"采集模式","options":["local","bmc"],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"","height":0,"help":"","hint":"","inlineActions":[],"key":"host","kind":"text","label":"BMC 地址（bmc 模式必填）","options":[],"optionsFn":"","placeholder":"10.0.0.5","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"","height":0,"help":"","hint":"","inlineActions":[],"key":"user","kind":"text","label":"BMC 用户名","options":[],"optionsFn":"","placeholder":"admin","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"","height":0,"help":"","hint":"通过环境变量 IPMI_PASSWORD + -E 传给 ipmitool，不出现在命令行","inlineActions":[],"key":"password","kind":"password","label":"BMC 密码","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"","height":0,"help":"","hint":"填写后不执行 ipmitool，直接解析该目录下的 sensor_list.txt / sel_list.txt / sel_info.txt / fru_print.txt","inlineActions":[],"key":"fake_output","kind":"text","label":"预录样例目录（测试钩子，可留空）","options":[],"optionsFn":"","placeholder":"tests\\ipmitool_samples","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"","height":0,"help":"","hint":"留空：环境变量 IPMITOOL_PATH → PATH","inlineActions":[],"key":"ipmitool","kind":"text","label":"ipmitool 路径（可留空）","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"","height":0,"help":"","hint":"","inlineActions":[],"key":"run_id","kind":"enum","label":"查看批次（运行记录）","options":["#128 · 2026-12-24 09:42 · syslog-core.log","#127 · 2026-12-24 08:15 · access.log","#126 · 2026-12-23 22:10 · edge-fw.log"],"optionsFn":"runOptions","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"全部","height":0,"help":"","hint":"","inlineActions":[],"key":"kind","kind":"enum","label":"记录类型过滤","options":["全部","sensor","sel","selinfo","fru"],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"","height":0,"help":"","hint":"","inlineActions":[],"key":"search","kind":"text","label":"关键字（名称 / 值）","options":[],"optionsFn":"","placeholder":"例如 Temp 或 Fan","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0}],"note":"调用本机 ipmitool 采集 sensor list / sel list / sel info / fru print 四类输出并解析入库。无硬件环境可把「预录样例目录」填为 tests\\ipmitool_samples 走 --fake-output 测试钩子。"},"id":"parse-form","kind":"form","title":"采集配置（ipmitool）"},{"id":"record-table","kind":"table","table":{"columns":[{"align":"","title":"类型","width":80},{"align":"","title":"名称","width":220},{"align":"","title":"值","width":300},{"align":"","title":"单位","width":90},{"align":"","title":"状态","width":90},{"align":"","title":"实体 / 序号","width":150}],"empty":"（暂无采集结果；在上方点击「开始采集」，无硬件时可填预录样例目录 tests\\ipmitool_samples）","pageSize":50,"sourceDriven":true},"title":"采集结果（ipmi_records）"},{"id":"parse-log","kind":"log","logTitle":"采集运行日志","title":"采集运行日志"}]}]},{"actionLabels":{},"actionLong":{},"actionPage":{},"group":"mock","icon":"snmp","id":"snmp-mock","kind":"builtin","name":"SNMP Mock","order":1,"pages":[{"id":"console","title":"SNMP Mock","views":[{"form":{"advancedTitle":"","buttons":[{"actionId":"start","danger":false,"label":"启动","primary":true},{"actionId":"stop","danger":true,"label":"停止","primary":false},{"actionId":"save_profile","danger":false,"label":"保存配置档","primary":false},{"actionId":"delete_profile","danger":false,"label":"删除配置档","primary":false},{"actionId":"probe_get","danger":false,"label":"测试 GET","primary":false},{"actionId":"probe_getnext","danger":false,"label":"测试 GETNEXT","primary":false},{"actionId":"probe_bulk","danger":false,"label":"测试 GETBULK","primary":false}],"fields":[{"advanced":false,"default":"default","height":0,"help":"","hint":"","inlineActions":[],"key":"name","kind":"text","label":"配置档名称","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"0.0.0.0","height":0,"help":"","hint":"","inlineActions":[],"key":"host","kind":"text","label":"监听地址","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"1161","height":0,"help":"","hint":"161 端口需要管理员权限；建议 1161","inlineActions":[],"key":"port","kind":"text","label":"监听端口","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"public","height":0,"help":"","hint":"","inlineActions":[],"key":"community","kind":"text","label":"团体字（v2c）","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"","height":0,"help":"","hint":"","inlineActions":[],"key":"task_id","kind":"enum","label":"关联解析任务","options":["1 · D:/mibs/huawei","2 · D:/mibs/cisco","3 · tests/mibs_sample"],"optionsFn":"taskOptions","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"","height":0,"help":"","hint":"","inlineActions":[],"key":"include_oids","kind":"textarea","label":"包含的 OID（每行一个，来自解析任务）","options":[],"optionsFn":"","placeholder":"1.3.6.1.2.1.1\n1.3.6.1.2.1.2.2.1.3","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"3","height":0,"help":"","hint":"","inlineActions":[],"key":"table_rows","kind":"text","label":"表列行数（table_rows）","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"true","height":0,"help":"","hint":"","inlineActions":[],"key":"auto_system_group","kind":"bool","label":"自动补齐 system 组","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"","height":0,"help":"","hint":"","inlineActions":[],"key":"objects","kind":"textarea","label":"手动对象（每行一条 JSON：name/oid/type/value）","options":[],"optionsFn":"","placeholder":"{\"name\":\"sysName.0\",\"oid\":\"1.3.6.1.2.1.1.5.0\",\"type\":\"str\",\"value\":\"mock-router\"}","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"1.3.6.1.2.1.1.1.0","height":0,"help":"","hint":"","inlineActions":[],"key":"probe_oid","kind":"text","label":"测试 OID","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"10","height":0,"help":"","hint":"","inlineActions":[],"key":"max_repetitions","kind":"text","label":"GETBULK max-repetitions","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0}],"note":"启动时按当前表单值生成配置档文件传给 snmp_mock.py；「保存配置档」可持久化到数据库（与旧客户端 mock_profiles 表兼容）。"},"id":"mock-form","kind":"form","title":"Mock 配置"},{"id":"profiles","kind":"profiles","profiles":{"actions":[{"actionId":"start","danger":false,"label":"启动","loadEntry":true,"primary":true},{"actionId":"probe_get","danger":false,"label":"测试 GET","loadEntry":true,"primary":false},{"actionId":"stop","danger":false,"label":"停止","primary":false},{"actionId":"delete_profile","danger":true,"label":"删除","primary":false}],"empty":"（暂无配置档；点击「新建配置」填写并保存）","newLabel":"新建配置"},"title":"配置档"},{"id":"mock-log","kind":"log","logTitle":"运行 / 请求日志","title":"运行 / 请求日志"}]}]},{"actionLabels":{},"actionLong":{},"actionPage":{},"group":"mock","icon":"send","id":"syslog-send","kind":"builtin","name":"Syslog 发送","order":2,"pages":[{"id":"console","title":"Syslog 发送","views":[{"form":{"advancedTitle":"","buttons":[{"actionId":"start","danger":false,"label":"开始发送","primary":true},{"actionId":"stop","danger":true,"label":"停止","primary":false},{"actionId":"save_profile","danger":false,"label":"保存配置档","primary":false},{"actionId":"delete_profile","danger":true,"label":"删除配置档","primary":false},{"actionId":"probe","danger":false,"label":"自检","primary":false}],"fields":[{"advanced":false,"default":"default","height":0,"help":"","hint":"","inlineActions":[],"key":"name","kind":"text","label":"配置名称","options":[],"optionsFn":"","placeholder":"例如：出口防火墙-DNS 回放","presets":[],"row":"","samples":{},"section":"配置","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"","height":78,"help":"","hint":"自动识别 RFC3164/5424 头、主机、级别、进程号与正文 KV 字段；不会自动发送。","inlineActions":[{"actionId":"import_sample","danger":false,"label":"解析并填充","primary":true}],"key":"sample_raw","kind":"textarea","label":"用一条真实报文自动填充（可选）","options":[],"optionsFn":"","placeholder":"把设备导出的一整行 syslog 粘贴到这里，然后点击下方「解析并填充」","presets":[],"row":"","samples":{},"section":"从现场报文开始","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"127.0.0.1","height":0,"help":"","hint":"","inlineActions":[],"key":"host","kind":"text","label":"目标地址","options":[],"optionsFn":"","placeholder":"IP 或域名","presets":[],"row":"target","samples":{},"section":"发送目标","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"1514","height":0,"help":"","hint":"建议 1514；514 为特权端口","inlineActions":[],"key":"port","kind":"text","label":"端口","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"target","samples":{},"section":"","varGroups":[],"visible":{},"width":120},{"advanced":false,"default":"udp","height":0,"help":"","hint":"","inlineActions":[],"key":"transport","kind":"enum","label":"传输协议","options":["udp","tcp","tls"],"optionsFn":"","placeholder":"","presets":[],"row":"target","samples":{},"section":"","varGroups":[],"visible":{},"width":120},{"advanced":false,"default":"RFC 5424（推荐）","height":0,"help":"","hint":"标准设备一般为 RFC5424 或 RFC3164；只发正文选 Raw；需要完全自定义头部选整行模板。","inlineActions":[],"key":"format","kind":"enum","label":"报文格式","options":["RFC 5424（推荐）","RFC 3164（传统格式）","纯正文 Raw（无 syslog 头）","自定义整行模板"],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"报文格式与头部","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"23 · local7","height":0,"help":"","hint":"","inlineActions":[],"key":"facility","kind":"enum","label":"Facility","options":["0 · kern","1 · user","2 · mail","3 · daemon","4 · auth","5 · syslog","6 · lpr","7 · news","8 · uucp","9 · cron","10 · authpriv","11 · ftp","12 · ntp","13 · audit","14 · alert","15 · clock","16 · local0","17 · local1","18 · local2","19 · local3","20 · local4","21 · local5","22 · local6","23 · local7"],"optionsFn":"","placeholder":"","presets":[],"row":"pri","samples":{},"section":"","varGroups":[],"visible":{"format":["RFC 5424（推荐）","RFC 3164（传统格式）","自定义整行模板"]},"width":200},{"advanced":false,"default":"6 · info","height":0,"help":"","hint":"","inlineActions":[],"key":"severity","kind":"enum","label":"默认级别","options":["0 · emerg","1 · alert","2 · crit","3 · err","4 · warning","5 · notice","6 · info","7 · debug"],"optionsFn":"","placeholder":"","presets":[],"row":"pri","samples":{},"section":"","varGroups":[],"visible":{"format":["RFC 5424（推荐）","RFC 3164（传统格式）","自定义整行模板"]},"width":200},{"advanced":false,"default":"mock-router-01","height":0,"help":"","hint":"","inlineActions":[],"key":"hostname","kind":"text","label":"主机 HOSTNAME","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"ident","samples":{},"section":"","varGroups":[],"visible":{"format":["RFC 5424（推荐）","RFC 3164（传统格式）","自定义整行模板"]},"width":0},{"advanced":false,"default":"mockd","height":0,"help":"","hint":"","inlineActions":[],"key":"tag","kind":"text","label":"应用 TAG / APP-NAME","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"ident","samples":{},"section":"","varGroups":[],"visible":{"format":["RFC 5424（推荐）","RFC 3164（传统格式）","自定义整行模板"]},"width":0},{"advanced":false,"default":"-","height":0,"help":"","hint":"","inlineActions":[],"key":"procid","kind":"text","label":"PROCID","options":[],"optionsFn":"","placeholder":"-","presets":[],"row":"ident5424","samples":{},"section":"","varGroups":[],"visible":{"format":["RFC 5424（推荐）","自定义整行模板"]},"width":150},{"advanced":false,"default":"-","height":0,"help":"","hint":"","inlineActions":[],"key":"msgid","kind":"text","label":"MSGID","options":[],"optionsFn":"","placeholder":"-","presets":[],"row":"ident5424","samples":{},"section":"","varGroups":[],"visible":{"format":["RFC 5424（推荐）","自定义整行模板"]},"width":150},{"advanced":false,"default":"-","height":0,"help":"","hint":"","inlineActions":[],"key":"sd","kind":"text","label":"STRUCTURED-DATA","options":[],"optionsFn":"","placeholder":"-","presets":[],"row":"ident5424","samples":{},"section":"","varGroups":[],"visible":{"format":["RFC 5424（推荐）","自定义整行模板"]},"width":200},{"advanced":false,"default":"","height":0,"help":"","hint":"","inlineActions":[],"key":"pid3164","kind":"text","label":"进程号 PID（显示为 TAG[pid]）","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{"format":["RFC 3164（传统格式）"]},"width":220},{"advanced":false,"default":"\u003c{pri}>1 {ts} {hostname} {app} {procid} {msgid} {sd} {body}","height":64,"help":"","hint":"可用占位：{pri} {ts} {ts3164} {hostname} {app} {procid} {pid} {msgid} {sd} {body}；正文变量仍可写在消息内容里。","inlineActions":[],"key":"header_template","kind":"textarea","label":"整行模板","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{"format":["自定义整行模板"]},"width":0},{"advanced":false,"default":"interface {ifname} link down, port {port} | 3 | 1\nBGP neighbor {ip} went to {bgpstate} | 6 | 3","height":168,"help":"每行一条消息，发送时从多条中按权重随机选取；只写普通文本也可以。\n用 {变量} 插入动态值（如 {ip}、{ifname}），点击下方变量标签即可追加。\n行尾可追加「 | 级别 | 权重」：级别为 0–7，数字越小越严重；权重是该条被选中的相对概率。\n示例：interface {ifname} link down | 3 | 2\n不写级别时使用上方「默认级别」；权重省略时为 1。","hint":"","inlineActions":[{"actionId":"preview","danger":false,"label":"预览报文","primary":false}],"key":"templates","kind":"textarea","label":"消息内容（每行一条，发送时随机选取）","options":[],"optionsFn":"","placeholder":"可直接写普通文本；也可点下方变量插入动态值","presets":[{"label":"接口 Up/Down","value":"interface {ifname} link down, line protocol down (port {port}) | 3\ninterface {ifname} link up, line protocol up (port {port}) | 6"},{"label":"BGP 邻居状态","value":"BGP neighbor {ip} changed state to {bgpstate} | 4"},{"label":"登录认证失败","value":"sshd: authentication failed for user admin from {ip_src} port {port_src} | 4"},{"label":"防火墙拒绝","value":"%FW-4-DENY: {action} {zone_src}->{zone_dst} src={ip_src}:{port_src} dst={ip_dst}:{port} | 4"},{"label":"DNS 查询","value":"dns query {domain} type {dns_type} from {ip_src} rcode={dns_rcode} | 6"},{"label":"设备心跳","value":"device {hostname} seq={seq} health check ok at {ts} | 6"}],"row":"","samples":{"action":"deny","bgpstate":"Established","domain":"www.example.com","hostname":"mock-router-01","ifname":"Gi0/1","ip":"203.0.113.9","ip_dst":"203.0.113.9","ip_src":"10.0.0.15","port":"24","port_src":"51820","seq":"42","session_id":"1048576","ts":"2026-12-23T10:00:00","zone_dst":"trust","zone_src":"untrust"},"section":"消息内容","varGroups":[{"label":"接口 / 设备","tokens":["{ifname}","{port}","{hostname}","{seq}"]},{"label":"网络 / 安全","tokens":["{ip}","{ip_src}","{ip_dst}","{port_src}","{action}","{zone_src}","{zone_dst}"]},{"label":"服务 / 时间","tokens":["{bgpstate}","{domain}","{ts}","{session_id}"]}],"visible":{},"width":0},{"advanced":false,"default":"持续发送，直到手动停止","height":0,"help":"","hint":"","inlineActions":[],"key":"stop_mode","kind":"enum","label":"停止方式","options":["持续发送，直到手动停止","按总条数停止","按时长停止"],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"发送节奏","varGroups":[],"visible":{},"width":260},{"advanced":false,"default":"20","height":0,"help":"","hint":">200 时发送事件自动聚合","inlineActions":[],"key":"max_rate","kind":"text","label":"速率（条/秒）","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"pace","samples":{},"section":"","varGroups":[],"visible":{},"width":150},{"advanced":false,"default":"100","height":0,"help":"","hint":"","inlineActions":[],"key":"max_count","kind":"text","label":"总条数","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"pace","samples":{},"section":"","varGroups":[],"visible":{"stop_mode":["按总条数停止"]},"width":150},{"advanced":false,"default":"60","height":0,"help":"","hint":"","inlineActions":[],"key":"duration","kind":"text","label":"时长（秒）","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"pace","samples":{},"section":"","varGroups":[],"visible":{"stop_mode":["按时长停止"]},"width":150},{"advanced":true,"default":"使用发送时的当前时间","height":0,"help":"","hint":"","inlineActions":[],"key":"time_source","kind":"enum","label":"报文头时间来源","options":["使用发送时的当前时间","按正文 time 字段回放","使用固定起始时间"],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"时间与编码","varGroups":[],"visible":{},"width":0},{"advanced":true,"default":"","height":0,"help":"","hint":"","inlineActions":[],"key":"fixed_time","kind":"text","label":"固定起始时间","options":[],"optionsFn":"","placeholder":"2024-09-10T19:14:55+08:00","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{"time_source":["使用固定起始时间"]},"width":220},{"advanced":true,"default":"false","height":0,"help":"","hint":"","inlineActions":[],"key":"bom","kind":"bool","label":"消息体前加 UTF-8 BOM（部分防火墙会带）","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":true,"default":"10","height":0,"help":"","hint":"","inlineActions":[],"key":"preview_count","kind":"text","label":"预览生成条数（最多 100）","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":160},{"advanced":true,"default":"0","height":0,"help":"","hint":"","inlineActions":[],"key":"chaos_truncate","kind":"text","label":"异常测试：随机截断比例（0-1）","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"chaos","samples":{},"section":"","varGroups":[],"visible":{},"width":210},{"advanced":true,"default":"0","height":0,"help":"","hint":"","inlineActions":[],"key":"chaos_bad_pri","kind":"text","label":"非法 PRI 比例（0-1）","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"chaos","samples":{},"section":"","varGroups":[],"visible":{},"width":180},{"advanced":true,"default":"0","height":0,"help":"","hint":"","inlineActions":[],"key":"chaos_non_standard","kind":"text","label":"非标准行比例（0-1）","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"chaos","samples":{},"section":"","varGroups":[],"visible":{},"width":180}],"note":"粘贴一条现场报文可自动填充；确认目标地址与消息内容后即可发送。"},"id":"send-form","kind":"form","title":"发送配置"},{"id":"profiles","kind":"profiles","profiles":{"actions":[{"actionId":"start","danger":false,"label":"启动","loadEntry":true,"primary":true},{"actionId":"probe","danger":false,"label":"自检","loadEntry":true,"primary":false},{"actionId":"stop","danger":false,"label":"停止","primary":false},{"actionId":"delete_profile","danger":true,"label":"删除","primary":false}],"empty":"（暂无配置档；点击「新建配置」填写并保存）","newLabel":"新建配置"},"title":"配置档"},{"id":"send-log","kind":"log","logTitle":"运行 / 发送日志","title":"运行 / 发送日志"}]}]},{"actionLabels":{},"actionLong":{},"actionPage":{},"group":"mock","icon":"syslog","id":"syslog-recv","kind":"builtin","name":"Syslog 接收","order":3,"pages":[{"id":"console","title":"Syslog 接收","views":[{"form":{"advancedTitle":"","buttons":[{"actionId":"start","danger":false,"label":"启动监听","primary":true},{"actionId":"stop","danger":true,"label":"停止","primary":false},{"actionId":"save_profile","danger":false,"label":"保存配置档","primary":false},{"actionId":"delete_profile","danger":false,"label":"删除配置档","primary":false},{"actionId":"clear","danger":false,"label":"清空已接收","primary":false},{"actionId":"export_csv","danger":false,"label":"导出 CSV","primary":false},{"actionId":"export_json","danger":false,"label":"导出 JSON","primary":false}],"fields":[{"advanced":false,"default":"default","height":0,"help":"","hint":"","inlineActions":[],"key":"name","kind":"text","label":"配置档名称","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"0.0.0.0","height":0,"help":"","hint":"0.0.0.0 接收所有网卡；127.0.0.1 仅本机回环","inlineActions":[],"key":"host","kind":"text","label":"监听地址","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"1514","height":0,"help":"","hint":"514 为特权端口（需 root / 管理员）；普通用户建议 1514 等高端口","inlineActions":[],"key":"port","kind":"text","label":"监听端口","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"udp","height":0,"help":"","hint":"","inlineActions":[],"key":"transport","kind":"enum","label":"传输协议","options":["udp","tcp","tls"],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"1000","height":0,"help":"","hint":"超出后丢弃最旧报文，防止内存无限增长","inlineActions":[],"key":"max_events","kind":"text","label":"内存保留条数","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0}],"note":"在本机监听端口并实时接收 syslog 报文（UDP/TCP/TLS）。可配合「Syslog 发送」或其它设备/程序，验证报文是否送达服务器；解析结果显示在下方表格，统计见运行日志。"},"id":"recv-form","kind":"form","title":"接收配置"},{"id":"profiles","kind":"profiles","profiles":{"actions":[{"actionId":"start","danger":false,"label":"启动","loadEntry":true,"primary":true},{"actionId":"stop","danger":false,"label":"停止","primary":false},{"actionId":"delete_profile","danger":true,"label":"删除","primary":false}],"empty":"（暂无配置档；点击「新建配置」填写并保存）","newLabel":"新建配置"},"title":"配置档"},{"id":"recv-table","kind":"table","table":{"columns":[{"align":"","title":"#","width":60},{"align":"","title":"接收时间","width":170},{"align":"","title":"对端","width":150},{"align":"","title":"主机","width":110},{"align":"","title":"Facility","width":80},{"align":"","title":"Severity","width":80},{"align":"","title":"标签","width":90},{"align":"","title":"内容","width":0}],"empty":"（暂无报文；启动监听后，发送端发来的 syslog 会实时出现在这里）","pageSize":50,"sourceDriven":false},"title":"已接收报文"},{"id":"recv-log","kind":"log","logTitle":"运行 / 接收日志","title":"运行 / 接收日志"}]}]},{"actionLabels":{},"actionLong":{},"actionPage":{},"group":"mock","icon":"ipmi","id":"ipmi-mock","kind":"builtin","name":"IPMI Mock","order":3,"pages":[{"id":"console","title":"IPMI Mock","views":[{"form":{"advancedTitle":"","buttons":[{"actionId":"start","danger":false,"label":"启动模拟","primary":true},{"actionId":"stop","danger":true,"label":"停止","primary":false},{"actionId":"save_profile","danger":false,"label":"保存配置档","primary":false},{"actionId":"delete_profile","danger":false,"label":"删除配置档","primary":false},{"actionId":"probe","danger":false,"label":"自检（跑 1 tick 写导出文件）","primary":false}],"fields":[{"advanced":false,"default":"default","height":0,"help":"","hint":"","inlineActions":[],"key":"name","kind":"text","label":"配置档名称","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"bmc-mock-01","height":0,"help":"","hint":"","inlineActions":[],"key":"hostname","kind":"text","label":"告警主机名（host=）","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"1.0","height":0,"help":"","hint":"","inlineActions":[],"key":"tick","kind":"text","label":"刷新周期 tick（秒）","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"42","height":0,"help":"","hint":"","inlineActions":[],"key":"seed","kind":"text","label":"随机种子（-1 = 不固定）","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"0","height":0,"help":"","hint":"","inlineActions":[],"key":"duration","kind":"text","label":"持续秒数（0 = 一直运行）","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"exports/ipmi-mock","height":0,"help":"","hint":"","inlineActions":[],"key":"export_dir","kind":"text","label":"导出目录（相对项目根）","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"true","height":0,"help":"","hint":"","inlineActions":[],"key":"export_csv","kind":"bool","label":"导出 sdr.csv","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"true","height":0,"help":"","hint":"","inlineActions":[],"key":"export_json","kind":"bool","label":"导出 sensors.json","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"true","height":0,"help":"","hint":"","inlineActions":[],"key":"syslog_enabled","kind":"bool","label":"越限告警转发 syslog","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"127.0.0.1","height":0,"help":"","hint":"","inlineActions":[],"key":"syslog_host","kind":"text","label":"syslog 目标地址","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"514","height":0,"help":"","hint":"可填 1514 等非特权端口，并用 syslog_test.py 接收验证","inlineActions":[],"key":"syslog_port","kind":"text","label":"syslog 目标端口","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"udp","height":0,"help":"","hint":"","inlineActions":[],"key":"syslog_transport","kind":"enum","label":"syslog 传输","options":["udp","tcp"],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"23 · local7","height":0,"help":"","hint":"","inlineActions":[],"key":"facility","kind":"enum","label":"syslog Facility","options":["0 · kern","1 · user","2 · mail","3 · daemon","4 · auth","5 · syslog","6 · lpr","7 · news","8 · uucp","9 · cron","10 · authpriv","11 · ftp","12 · ntp","13 · audit","14 · alert","15 · clock","16 · local0","17 · local1","18 · local2","19 · local3","20 · local4","21 · local5","22 · local6","23 · local7"],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"3 · err","height":0,"help":"","hint":"","inlineActions":[],"key":"severity","kind":"enum","label":"告警 Severity","options":["0 · emerg","1 · alert","2 · crit","3 · err","4 · warning","5 · notice","6 · info","7 · debug"],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0},{"advanced":false,"default":"CPU0 Temp | temperature | degrees C | 45 | sine | 1 | 38-62 | 60 | 65 | 2\nFan 1 | fan | RPM | 5200 | sine | 1 | 4800-6100 | - | - | 0\nPSU1 Temp | temperature | degrees C | 40 | alert-toggle | 5 | 30-60 | 55 | 70 | 2","height":0,"help":"","hint":"策略可选 fixed / increment / random / sine / alert-toggle；warn、crit 填 - 表示无阈值；range 形如 38-62；后 9 列均可省略（用默认值）","inlineActions":[],"key":"sensors","kind":"textarea","label":"传感器清单（每行：名称 | 类型 | 单位 | 初值 | 策略 | step | range | warn | crit | hysteresis）","options":[],"optionsFn":"","placeholder":"","presets":[],"row":"","samples":{},"section":"","varGroups":[],"visible":{},"width":0}],"note":"v1 不做 RMCP+/IPMI-over-LAN 协议仿真：按 tick 推进传感器读数（fixed / increment / random / sine / alert-toggle），越限与恢复（仅状态迁移）写实时日志并转发 syslog，同时持续覆盖导出 sdr.csv 与 sensors.json。"},"id":"mock-form","kind":"form","title":"模拟配置（传感器状态机）"},{"id":"profiles","kind":"profiles","profiles":{"actions":[{"actionId":"start","danger":false,"label":"启动","loadEntry":true,"primary":true},{"actionId":"probe","danger":false,"label":"自检","loadEntry":true,"primary":false},{"actionId":"stop","danger":false,"label":"停止","primary":false},{"actionId":"delete_profile","danger":true,"label":"删除","primary":false}],"empty":"（暂无配置档；点击「新建配置」填写并保存）","newLabel":"新建配置"},"title":"配置档"},{"id":"mock-log","kind":"log","logTitle":"实时值 / 告警日志","title":"实时值 / 告警日志"}]}]}];
+const BRAND_BLUE = "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/XWBbbEN2KoJJYLxraV9cclvsnJe";
+const BRAND_WHITE = "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/K8RObc8PHopX1Axi2vgcPbd3nUd";
+const GROUPS = {parse:{name:"数据解析",en:"DATA PARSING"},mock:{name:"模拟服务",en:"SIMULATION"},plugins:{name:"插件工具",en:"EXTENSIONS"}};
+const SCHEMES = {
+  a:{key:"a",name:"矩阵 Matrix",sub:"多栏停靠工作台",desc:"工具轨 + 全量分组工具侧栏 + 可拖拽多视图停靠区，信息密度最高，适合专业运维长时间作业。"},
+  b:{key:"b",name:"经纬 Atlas",sub:"三栏主从工作台",desc:"导航 + 持久对象集合栏 + 详情工作区，配置档与批次始终在视野内，同时保留全宽列表模式。"},
+  c:{key:"c",name:"云帆 Deck",sub:"领域门户与控制台甲板",desc:"顶部领域门户 + 全工具快捷带 + 统一动作甲板 + 12 栅格画布，去掉常驻左栏，横向空间最完整。"}
+};
+const TOOL_DESC = {
+  "mib-parse":"递归解析 MIB 文件目录，分页查询 OID 条目并懒加载浏览前缀树",
+  "syslog-parse":"解析 RFC3164 / RFC5424 日志文件入库，按批次检索与导出",
+  "syslog-template":"粘贴现场日志字符串，预解析模板并逐行验证字段映射",
+  "ipmi-parse":"调用 ipmitool 采集 sensor / SEL / FRU，解析入库并支持测试样例",
+  "snmp-mock":"基于 MIB 解析结果启动 SNMPv2c Mock 服务并执行协议测试",
+  "syslog-send":"粘贴报文自动填充头部与正文，支持变量模板、速率控制与异常报文测试",
+  "syslog-recv":"监听 UDP / TCP / TLS 端口，实时接收并检索 Syslog 报文",
+  "ipmi-mock":"模拟传感器状态机，生成周期值与越限告警并联动转发 Syslog"
+};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function icon(n,sz=15){const p={
+  mib:'<circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M7.3 10.8 16.7 7.2M7.3 13.2l9.4 3.6"/>',
+  syslog:'<path d="M4 6h16M4 10h11M4 14h16M4 18h8"/><circle cx="19" cy="10" r="1.2" fill="currentColor"/>',
+  template:'<path d="m8 5-4 7 4 7M16 5l4 7-4 7M13.5 4l-3 16"/>',
+  ipmi:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5M9 1v3M15 1v3M9 20v3M15 20v3"/>',
+  snmp:'<circle cx="12" cy="12" r="3"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.5 4.5a11 11 0 0 0 0 15M19.5 4.5a11 11 0 0 1 0 15"/>',
+  send:'<path d="m21 3-7 18-4-7-7-4Z"/><path d="M21 3 10 14"/>',
+  recv:'<path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+  mock:'<path d="M3 12h4l2-6 4 12 2-6h6"/>', settings:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15" cy="17" r="2" fill="currentColor"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>', task:'<path d="M4 6h16v13H4z"/><path d="M8 3h8M8 10h8M8 14h5"/>', box:'<path d="M4 5h16v14H4z"/><path d="M4 10h16M12 10v9"/>',
+  back:'<path d="m14 6-6 6 6 6"/>', fwd:'<path d="m10 6 6 6-6 6"/>', chev:'<path d="m9 6 6 6-6 6"/>', close:'<path d="M6 6l12 12M18 6 6 18"/>',
+  terminal:'<path d="m5 7 4 5-4 5M12 17h7"/>', plus:'<path d="M12 5v14M5 12h14"/>', check:'<path d="m5 12 4 4L19 6"/>', info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.2v.2"/>',
+  play:'<path d="m8 5 11 7-11 7Z"/>', layers:'<path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/>', bolt:'<path d="m13 2-8 12h7l-1 8 8-12h-7Z"/>', sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/>'
+  }[n]||'<circle cx="12" cy="12" r="8"/>';return `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`}
+
+const PLUGIN_CATALOG = [
+  {id:"net-ping",name:"批量 Ping 诊断",version:"0.3.2",enabled:true,status:"running",desc:"并发 ICMP 探测与 RTT 统计，声明式表单 + 表格 + 日志插件"},
+  {id:"port-audit",name:"端口连通性巡检",version:"0.1.6",enabled:false,status:"idle",desc:"TCP 端口批量连通性检查与超时分布统计"}
+];
+const PLUGIN_SCHEMAS = {
+  "net-ping":{id:"net-ping",group:"plugins",name:"批量 Ping 诊断",icon:"snmp",kind:"plugin",order:1,pages:[{id:"ping",title:"Ping 诊断",views:[
+    {id:"ping-form",kind:"form",title:"探测参数",form:{note:"插件通过 stdio JSON-RPC 声明通用 Form / Table / Log 视图；三架构使用与内置工具完全相同的渲染器。",fields:[
+      {key:"targets",label:"目标地址（每行一个 IP / 域名）",kind:"textarea",height:90,placeholder:"10.0.0.1",default:"10.0.0.1\n10.0.0.2\n192.168.1.1",hint:"支持 IPv4 / 主机名",section:"目标与并发",visible:{},inlineActions:[],presets:[],varGroups:[],samples:{},help:""},
+      {key:"count",label:"每目标探测次数",kind:"int",default:"4",options:[],height:0,section:"目标与并发",visible:{},inlineActions:[],presets:[],varGroups:[],samples:{},help:""},
+      {key:"timeout",label:"超时（毫秒）",kind:"int",default:"1000",options:[],height:0,section:"并发策略",row:"tune",width:0,visible:{},inlineActions:[],presets:[],varGroups:[],samples:{},help:""},
+      {key:"interval",label:"间隔（毫秒）",kind:"int",default:"200",options:[],height:0,section:"并发策略",row:"tune",width:0,visible:{},inlineActions:[],presets:[],varGroups:[],samples:{},help:""}
+    ],buttons:[{actionId:"start_ping",label:"开始探测",primary:true,danger:false},{actionId:"stop_ping",label:"停止",primary:false,danger:true},{actionId:"export_csv",label:"导出 CSV",primary:false,danger:false}],advancedTitle:""}},
+    {id:"ping-table",kind:"table",title:"探测结果",table:{columns:[{title:"目标",width:150},{title:"发送",width:70},{title:"丢包率",width:80},{title:"平均 RTT",width:100},{title:"状态",width:90}],pageSize:50,empty:"暂无结果",sourceDriven:true}},
+    {id:"ping-log",kind:"log",title:"插件运行日志",logTitle:"插件运行日志"}
+  ]}],actionLabels:{start_ping:"开始探测",stop_ping:"停止",export_csv:"导出 CSV"},actionPage:{start_ping:"ping",stop_ping:"ping",export_csv:"ping"},actionLong:{start_ping:true}}
+};
+
+const SAMPLE_PROFILES = {
+  "mib-parse":[{id:"task-18",title:"华为 S 系列交换机 MIB",sub:"D:\\mibs\\huawei\\switches · 递归 42 个文件",status:"success",meta:["1,284 对象","NO-HTTP"]},{id:"task-17",title:"Cisco IOS-XE 核心 MIB",sub:"D:\\mibs\\cisco\\iosxe · 解析进行中",status:"running",meta:["868 / 1,200","68%"]},{id:"task-15",title:"RFC 标准 MIB 基线集",sub:"tests\\mibs_sample · 本地测试目录",status:"success",meta:["326 对象","基线"]},{id:"task-12",title:"早期实验解析批次",sub:"D:\\mibs\\legacy · 存在依赖缺失",status:"failed",meta:["12 警告","已停止"]}],
+  "syslog-parse":[{id:"run-128",title:"#128 · core-switch.log",sub:"D:\\logs\\core-switch.log · 482,190 行",status:"success",meta:["RFC3164 91%","本地 4.2s"]},{id:"run-127",title:"#127 · edge-firewall.log",sub:"D:\\logs\\edge-firewall.log · 215,804 行",status:"running",meta:["RFC3164 76%","入库中"]},{id:"run-126",title:"#126 · linux-auth.log",sub:"/var/log/secure · 38,420 行",status:"success",meta:["RFC3164 98%","鉴权审计"]},{id:"run-124",title:"#124 · legacy-rfc5424.log",sub:"D:\\logs\\archive\\5424.log",status:"stopped",meta:["已取消","部分入库"]}],
+  "syslog-template":[{id:"tpl-hw",title:"华为接口 Up/Down 模板",sub:"interface {ifname} link {state} · 4 字段",status:"success",meta:["验证通过 20/20","内置优化"]},{id:"tpl-fw",title:"防火墙会话拒绝模板",sub:"deny src={ip_src} dst={ip_dst} · 6 字段",status:"success",meta:["验证通过 50/50","SD 提取"]},{id:"tpl-bgp",title:"BGP 邻居状态迁移",sub:"BGP neighbor {peer} went to {state}",status:"idle",meta:["草稿","未保存"]}],
+  "ipmi-parse":[{id:"bmc-1",title:"BMC 10.0.0.5 例行采集",sub:"local / bmc · sensor + sel + fru",status:"success",meta:["sensor 64","sel 128"]},{id:"bmc-2",title:"无硬件样例回归批次",sub:"tests\\ipmitool_samples",status:"running",meta:["--fake-output","解析中"]},{id:"bmc-0",title:"BMC 10.0.0.9 夜间采集",sub:"远端 LANPlus · 凭据环境变量传递",status:"stopped",meta:["sel 42","手动停止"]}],
+  "snmp-mock":[{id:"default",title:"default",sub:"0.0.0.0:1161 · community public",status:"running",meta:["关联任务 #18","1,284 OID"]},{id:"lab-1162",title:"lab-access-switch",sub:"127.0.0.1:1162 · 过滤接口 MIB",status:"stopped",meta:["116 OID","手动对象 12"]},{id:"table-rows",title:"ifTable 多行压测档",sub:"0.0.0.0:1163 · table_rows=64",status:"idle",meta:["GETBULK","行数 64"]}],
+  "syslog-send":[{id:"default",title:"default",sub:"127.0.0.1:1514 · udp · RFC 5424",status:"idle",meta:["20 条/秒","持续发送"]},{id:"fw-chaos",title:"防火墙异常报文压测",sub:"10.0.12.40:514 · tcp · RFC 3164",status:"running",meta:["2,000 条/秒","截断 3%"]},{id:"replay-audit",title:"安全审计回放（按条数）",sub:"127.0.0.1:1514 · tls · 自定义整行模板",status:"success",meta:["已完成 10,000","固定时间"]},{id:"burst-bgp",title:"BGP 闪断风暴模拟",sub:"10.0.8.15:1514 · udp · 按 30 秒停止",status:"stopped",meta:["手动停止","严重度 3"]}],
+  "syslog-recv":[{id:"recv-1514",title:"本地回环接收 1514",sub:"127.0.0.1:1514 · udp",status:"running",meta:["已接收 1,842","内存 1,000"]},{id:"recv-all",title:"全网卡 TLS 接收测试",sub:"0.0.0.0:1514 · tls",status:"stopped",meta:["证书待配置","已停止"]}],
+  "ipmi-mock":[{id:"default",title:"default",sub:"sine + alert-toggle · tick 1.0s",status:"running",meta:["3 个传感器","越限转发 syslog"]},{id:"steady-fan",title:"风扇转速稳态测试",sub:"固定随机种子 42 · 持续 600s",status:"success",meta:["导出 sdr.csv","无告警"]},{id:"storm-lab",title:"告警风暴联调档",sub:"sensors=18 · tick 0.5s",status:"idle",meta:["导出 JSON","准备就绪"]}]
+};
+const DEFAULT_LOGS = {
+  "send-log":[["info","09:41:18 [init] 加载发送配置 default · 模板行数 2"],["ok","09:41:19 [self-check] Facility=local7 Severity=info · 目标 127.0.0.1:1514 可达"],["info","09:41:24 <190>1 2026-12-24T09:41:24+08:00 mock-router-01 mockd - - - interface GE0/0/1 link down"],["info","09:41:25 <190>1 2026-12-24T09:41:25+08:00 mock-router-01 mockd - - - BGP neighbor 10.0.12.1 went to Idle"],["warn","09:41:26 [pace] 速率 20 条/秒 · 聚合窗口已启用 · 累计发送 240 条"],["ok","09:41:27 [done] 自检通过：RFC5424 头完整，变量替换正常"]],
+  "mock-log":[["ok","09:40:02 SNMP Mock listening on udp 0.0.0.0:1161 (community=public)"],["info","09:40:05 GET 1.3.6.1.2.1.1.1.0 -> sysDescr.0 = \"Mock Switch OS 6.4\""],["info","09:40:05 GETNEXT 1.3.6.1.2.1.1.5.0 -> sysUpTime.0"],["warn","09:41:12 max-repetitions=10 · bulk 响应 10 个 varbind"]],
+  "tpl-log":[["info","09:32:10 预解析字符串：识别分隔符与 6 个字段候选"],["ok","09:32:14 解析验证完成：20 行样本全部匹配，字段回填 template"],["info","09:32:20 已保存模板「华为接口 Up/Down 模板」"]],
+  "task-log":[["info","09:20:01 启动 Python 解析进程：mib_parser.py --dir D:\\mibs\\huawei --no-http"],["info","09:20:02 已发现 42 个 MIB/TXT 文件，构建依赖图…"],["ok","09:20:05 解析完成：1,284 个 OID 节点写入 SQLite（耗时 4.12s）"],["warn","09:20:05 忽略 3 个可选外部模块导入（NO-HTTP）"]],
+  "parse-log":[["info","09:30:00 读取文件 D:\\logs\\core-switch.log (4.2 MB)"],["ok","09:30:04 批次 #128 完成：解析 482,190 行 · RFC3164=439,792 · 失败=31"],["info","09:30:05 查询条件已刷新，表格按 pageSize=50 分页加载"]],
+  "recv-log":[["ok","09:35:00 监听启动 udp://127.0.0.1:1514"],["info","09:35:01 收到来自 127.0.0.1:52318 的 RFC5424 报文（local7.info）"],["info","09:35:03 内存环形缓冲 1,000 条 · 当前保留 812 条"]]
+};
+function genericLogs(v){
+  const base=(DEFAULT_LOGS[v.id]||[["info","09:40:00 初始化工具运行上下文"],["ok","09:40:02 环境检查通过，等待用户操作"],["info","09:40:04 动作参数已就绪 · 主线程事件队列正常"]]).map(x=>[x[0],x[1]]);
+  if(v.id==="send-log"){
+    const extra=[];const msgs=["interface GE0/0/2 link up, line protocol up","BGP neighbor 10.0.12.1 went to Established","user admin login failed from 10.20.3.18","firewall policy deny tcp 172.16.4.9 -> 10.0.0.8:443","dns query A record www.example.com cache miss","device heartbeat seq=1042 temperature=41.5"];
+    for(let i=0;i<18;i++)extra.push([i%7===3?"warn":"info",`09:41:${String(28+i).padStart(2,"0")} <${134+(i%3)*8}>1 2026-12-24T09:41:${String(28+i).padStart(2,"0")}+08:00 mock-router-01 mockd - - - ${msgs[i%msgs.length]}`]);
+    return base.concat(extra);
+  }
+  if(base.length<9){const extra=[];for(let i=base.length;i<10;i++)extra.push([i%4===0?"ok":"info",`09:40:${String(5+i).padStart(2,"0")} 运行上下文采样 #${i} · 事件队列正常 · 内存缓冲 0 丢弃`]);return base.concat(extra)}
+  return base;
+}
+
+const initParams = new URLSearchParams(location.search);
+function toolById(id){return allTools().find(t=>t.id===id)||TOOL_SCHEMA[0]}
+function firstEntry(t){return (SAMPLE_PROFILES[t.id]||sampleGenericEntries(t))[0]}
+function sampleGenericEntries(t){return [{id:"pg-1",title:t.name+" · 示例配置",sub:"插件声明式配置档",status:"success",meta:["plugin","v1"]},{id:"pg-2",title:"备用参数集",sub:"待启用参数",status:"idle",meta:["draft"]}]}
+const defaultTool = TOOL_SCHEMA.some(t=>t.id===initParams.get("tool"))?initParams.get("tool"):"syslog-send";
+const S = {
+  clean:initParams.get("clean")==="1",
+  scheme:(["a","b","c"].includes((initParams.get("scheme")||"").toLowerCase())?initParams.get("scheme").toLowerCase():"a"),
+  scene:initParams.get("scene")||"workbench",
+  toolId:defaultTool,
+  pageByTool:{},modeByTool:{},detailByTool:{},selectedByTool:{},listFilter:{},listStatusFilter:{},
+  drafts:{},advOpen:{},tableFilter:{},tablePage:{},treeExpand:{"1.3.6.1":true,"1.3.6.1.2":true,"1.3.6.1.2.1":true,"1.3.6.1.2.1.2":true,"1.3.6.1.2.1.2.2":true,"1.3.6.1.2.1.2.2.1":true},treeSel:"1.3.6.1.2.1.2.2.1.2",
+  running:{},taskDone:[{title:"MIB 解析 · 开始解析",detail:"D:\\mibs\\huawei · 耗时 4.12s",status:"success",time:"09:20"},{title:"Syslog 解析 · 导出 CSV",detail:"导出 50,000 条至 exports/syslog.csv",status:"success",time:"09:28"}],
+  theme:{a:"dark",b:"light",c:"light"},themePref:"跟随系统",
+  modal:null,mega:null,tasksOpen:false,cmdQuery:"",toast:null,
+  settings:{py:".venv\\Scripts\\python.exe",ipmi:"C:\\tools\\ipmitool\\ipmitool.exe",pyState:"自动探测命中项目 .venv · Python 3.12.8 (64-bit)",ipmiState:"PATH 解析成功 · ipmitool 1.8.19",probing:false,copied:0,pluginDir:"./plugins"}
+};
+TOOL_SCHEMA.forEach(t=>{S.pageByTool[t.id]=t.pages[0].id;S.modeByTool[t.id]="detail";const e=firstEntry(t);S.detailByTool[t.id]=e?e.id:"";S.selectedByTool[t.id]=e?e.id:"";S.listStatusFilter[t.id]="all"});
+PLUGIN_CATALOG.forEach(p=>{if(p.enabled&&!S.pageByTool[p.id]){const d=PLUGIN_SCHEMAS[p.id];S.pageByTool[p.id]=d.pages[0].id;S.modeByTool[p.id]="detail";S.selectedByTool[p.id]="pg-1";S.detailByTool[p.id]="pg-1";S.listStatusFilter[p.id]="all"}});
+
+function allTools(){const list=TOOL_SCHEMA.slice();PLUGIN_CATALOG.forEach(p=>{if(p.enabled&&PLUGIN_SCHEMAS[p.id])list.push(PLUGIN_SCHEMAS[p.id])});return list}
+function curTool(){return toolById(S.toolId)}
+function curPage(t=curTool()){return t.pages.find(p=>p.id===S.pageByTool[t.id])||t.pages[0]}
+function hasProfiles(pg){return pg.views.some(v=>v.kind==="profiles"&&v.profiles)}
+function profilesSpec(pg){const v=pg.views.find(v=>v.kind==="profiles"&&v.profiles);return v?v.profiles:null}
+function getMode(t=curTool()){return hasProfiles(curPage(t))?S.modeByTool[t.id]:"detail"}
+function setMode(t,mode){S.modeByTool[t.id]=mode}
+function entriesFor(t){const base=SAMPLE_PROFILES[t.id]||sampleGenericEntries(t);const f=(S.listFilter[t.id]||"").toLowerCase(),sf=S.listStatusFilter[t.id]||"all";return base.filter(e=>(!f||(e.title+" "+e.sub+" "+e.meta.join(" ")).toLowerCase().includes(f))&&(sf==="all"||(sf==="running"?e.status==="running":e.status!=="running")))}
+function draftKey(t=curTool(),pg=curPage(t)){return hasProfiles(pg)&&(S.modeByTool[t.id]==="detail")?("obj:"+ (S.detailByTool[t.id]||"__new__")):("page:"+pg.id)}
+function draftFor(t=curTool(),pg=curPage(t),viewId=null){
+  const k=t.id+"::"+draftKey(t,pg);if(!S.drafts[k]){S.drafts[k]={}}
+  const d=S.drafts[k];
+  pg.views.filter(v=>v.kind==="form").forEach(v=>{(v.form.fields||[]).forEach(f=>{if(!(f.key in d))d[f.key]=(f.kind==="bool"?(f.default==="true"):f.default)})});
+  const e=(SAMPLE_PROFILES[t.id]||[]).find(x=>x.id===S.detailByTool[t.id]);
+  if(e&&S.modeByTool[t.id]==="detail"&&!d.__named){if(d.name!==undefined)d.name=e.title.split(" · ")[0].slice(0,40);d.__named=true}
+  return d;
+}
+function statusText(st,label){if(label)return label;return {running:"运行中",success:"成功",failed:"失败",stopped:"已停止",idle:"未运行"}[st]||st}
+function fieldVisible(f,d){for(const [dep,allowed] of Object.entries(f.visible||{})){const v=typeof d[dep]==="boolean"?(d[dep]?"true":"false"):String(d[dep]??"");if(!allowed.includes(v))return false}return true}
+function optionsFor(f){const o=(f.options||[]).slice();if(f.optionsFn&&o.length===0)o.push("#128 · 运行记录");return o}
+function advCount(f){return f.filter(x=>x.advanced).length}
+function navGroupFor(t){return t.group}
+
+function samplePreview(tpl,samples){for(const raw of String(tpl||"").split("\n")){const line=raw.trim();if(!line)continue;const body=line.split("|")[0].trim();if(body)return body.replace(/\{(\w+)\}/g,(m,n)=>samples&&samples[n]!=null?samples[n]:m)}return ""}
+function rowSampleVals(f){const s=f.samples||{};return Object.keys(s).slice(0,6).map(k=>`{${k}}=${s[k]}`).join("  ")}
+
+/* ================= 通用 Form 渲染器（零删减核心） ================= */
+function fieldHTML(f,d,vid){
+  const visible=fieldVisible(f,d);
+  const wrapCls="field-wrap"+(f.kind==="textarea"||f.inlineActions?.length?" wide":"")+(visible?"":" cond-hidden");
+  const style=visible?"":" style=\"display:none\" aria-hidden=\"true\"";
+  const val=d[f.key];
+  let ctrl="";
+  if(f.kind==="bool"){
+    const on=val===true||val==="true";ctrl=`<div class="bool-box"><span>${on?"已启用":"未启用"}</span><span class="switch ${on?"on":""}" data-do="toggle-bool" data-key="${esc(f.key)}" role="switch" aria-checked="${on}" tabindex="0"></span></div>`;
+  }else if(f.kind==="enum"){
+    let opts=optionsFor(f);if(val&&!opts.includes(val))opts=[val].concat(opts);if(!opts.length&&val==null)opts=[""];
+    ctrl=`<select class="control" data-change="field" data-key="${esc(f.key)}">${opts.map(o=>`<option value="${esc(o)}" ${o===val?"selected":""}>${esc(o||"（默认）")}</option>`).join("")}</select>`;
+  }else if(f.kind==="textarea"){
+    ctrl=`<textarea class="control ${f.key==="templates"||f.key==="template"?"code":""}" data-input="field" data-key="${esc(f.key)}" style="min-height:${Math.max(68,f.height||86)}px" placeholder="${esc(f.placeholder||"")}">${esc(val||"")}</textarea>`;
+  }else{
+    ctrl=`<input class="control ${f.kind==="int"?"mono":""}" type="${f.kind==="password"?"password":"text"}" value="${esc(val??"")}" data-input="field" data-key="${esc(f.key)}" placeholder="${esc(f.placeholder||"")}" autocomplete="off">`;
+  }
+  let extra="";
+  if(f.kind==="textarea"&&(f.presets||[]).length){extra+=`<div class="tpl-tools"><select class="control" data-change="preset" data-key="${esc(f.key)}"><option value="">插入常用场景示例…（共 ${f.presets.length} 组）</option>${f.presets.map((p,i)=>`<option value="${i}">${esc(p.label)}</option>`).join("")}</select></div>`}
+  extra+=ctrl;
+  if(f.kind==="textarea"&&(f.varGroups||[]).length){extra+=`<div class="var-groups">${f.varGroups.map(g=>`<div class="vargroup"><div class="vg-title">${esc(g.label)}</div><div class="token-row">${(g.tokens||[]).map(tok=>`<button class="token" data-do="append-token" data-key="${esc(f.key)}" data-token="${esc(tok)}" title="示例：${esc((f.samples||{})[tok.replace(/[{}]/g,"")]||"")}">${esc(tok)}</button>`).join("")}</div></div>`).join("")}</div>`}
+  if(f.kind==="textarea"&&Object.keys(f.samples||{}).length){extra+=`<div class="sample-preview"><div class="sp-title">预览（示例数据） · 变量样例</div><div class="mono" data-preview-for="${esc(f.key)}">${esc(samplePreview(val,f.samples)||"填写消息后，这里会显示变量替换后的效果。")}</div><div class="mono" style="margin-top:4px;font-size:9.5px;color:var(--text-3)">${esc(rowSampleVals(f))}</div></div>`}
+  if(f.help){extra+=`<details class="help-box"><summary>模板写法与级别说明</summary>${String(f.help).split("\n").filter(x=>x.trim()).map(l=>`<p>${esc(l)}</p>`).join("")}</details>`}
+  if(f.inlineActions&&f.inlineActions.length){extra+=`<div class="inline-actions">${f.inlineActions.map(b=>`<button class="btn sm ${b.primary?"primary":""} ${b.danger?"danger":""}" data-do="run-inline" data-id="${esc(b.actionId)}" data-label="${esc(b.label)}">${b.primary?icon("bolt",12):""}${esc(b.label)}</button>`).join("")}</div>`}
+  return `<div class="${wrapCls}" data-field-key="${esc(f.key)}" data-advanced="${f.advanced?1:0}"${style}><div class="f-label" title="${esc(f.key)} · ${esc(f.kind)}"><span>${esc(f.label)}</span><span class="f-key">${esc(f.key)}</span></div>${extra}${f.hint?`<div class="f-hint" title="${esc(f.hint)}">${esc(f.hint)}</div>`:""}</div>`;
+}
+/* 连续 Section 分段、连续 Row 并排的字段序列构建器 */
+function renderFieldsSequence(fields,d){
+  const vis=fields.filter(f=>fieldVisible(f,d)),hid=fields.filter(f=>!fieldVisible(f,d));
+  const out=[];let i=0;
+  while(i<vis.length){const f=vis[i];if(f.row){let j=i+1;while(j<vis.length&&vis[j].row===f.row)j++;const grp=vis.slice(i,j);
+    const items=grp.map(g=>{const raw=fieldHTML(g,d,"");const openEnd=raw.indexOf(">");const inner=raw.slice(openEnd+1).replace(/<\/div>$/,"");const flex=g.width>0?`flex:0 1 ${Math.max(92,g.width)}px`:`flex:1 1 0`;return `<div style="${flex}" data-field-key="${esc(g.key)}" data-advanced="${g.advanced?1:0}">${inner}</div>`}).join("");
+    out.push(`<div class="field-row">${items}</div>`);i=j}else{out.push(fieldHTML(f,d,""));i++}}
+  return out.join("")+hid.map(f=>`<div data-hidden-field="${esc(f.key)}" style="display:none">${fieldHTML(f,d,"")}</div>`).join("");
+}
+function renderSectionedFields(fields,d){
+  const groups=[];let sec=null,buf=[],startIdx=1;
+  const flush=()=>{if(buf.length)groups.push({sec,buf,start:startIdx});if(buf.length)startIdx++ ;buf=[]};
+  for(const f of fields){if(f.section&&f.section!==sec){flush();sec=f.section}buf.push(f)}flush();
+  return groups.map((g,idx)=>`<div class="form-section"><div class="sec-head"><span class="sec-index">${String(g.sec?g.start:1).padStart(2,"0")}</span><span>${g.sec?esc(g.sec):"参数配置"}</span><span class="sec-count">${(()=>{const n=g.buf.filter(x=>fieldVisible(x,d)).length;return n===g.buf.length?n+" 项":n+"/"+g.buf.length+" 项显示"})()}</span><span class="sec-line"></span></div><div class="section-grid">${renderFieldsSequence(g.buf,d)}</div></div>`).join("");
+}
+function statusInlineHTML(t){
+  const runs=Object.entries(S.running).filter(([k,r])=>r.toolId===t.id);
+  if(runs.length){const r=runs[0][1];return `<span class="status-dot busy"></span><span>运行中: ${esc(r.label)}</span><span class="progress-inline"><i style="width:${Math.round(r.pct)}%"></i></span>`}
+  return `<span class="status-dot"></span><span>就绪 · 主线程空闲</span>`;
+}
+function formButtonsHTML(t,fg){
+  return (fg.buttons||[]).map(b=>`<button class="btn ${b.primary?"primary":""} ${b.danger?"danger":""}" data-form-btn="${esc(b.actionId)}" data-do="run-form" data-id="${esc(b.actionId)}" data-label="${esc(b.label)}" ${S.running[t.id+":"+b.actionId]?"disabled":""}>${b.primary?icon("play",11):""}${esc(b.label)}</button>`).join("");
+}
+function renderFormPane(t,v,externalActions=false){
+  const d=draftFor(t,curPage(t),v.id),fg=v.form,all=fg.fields||[];
+  const normal=all.filter(f=>!f.advanced),adv=all.filter(f=>f.advanced),advN=advCount(all);
+  const akey=v.id,adOpen=!!S.advOpen[akey],adTitle=fg.advancedTitle||"高级设置";
+  return `<div class="form-pane view-unit" data-view-id="${esc(v.id)}" data-view-kind="form">
+    <div class="pane-head">${icon("box",14)}<span class="pane-title">${esc(v.title||"参数配置")}</span><span class="chip mono">${all.length} 字段</span><span class="sp"></span>
+      ${advN?`<button class="btn sm ${adOpen?"primary":"ghost"}" data-do="toggle-adv" data-key="${esc(akey)}" data-view="${esc(v.id)}">高级参数 ${advN}</button>`:""}
+      <button class="btn sm ghost" data-do="open-fieldmap" title="查看本页字段完整元数据与条件显隐">字段地图</button>
+    </div>
+    <div class="form-scroll" data-form-scroll="${esc(v.id)}">
+      ${fg.note?`<div class="form-note">${icon("info",14)}<div>${esc(fg.note)}</div></div>`:""}
+      ${renderSectionedFields(normal,d)}
+      ${advN?`<div class="adv-box ${adOpen?"open":""}" data-adv-box="${esc(akey)}"><div class="adv-head" data-do="toggle-adv" data-key="${esc(akey)}"><span class="adv-chev">▸</span><b style="font-size:12px">${esc(adTitle)}</b><span class="chip">${advN} 个参数 · 源码 Advanced=true</span><span class="sp"></span><span style="font-size:10.5px;color:var(--text-3)">${adOpen?"点击收起":"点击展开全部"}</span></div><div class="adv-body" data-adv-body="${esc(akey)}" style="display:${adOpen?"block":"none"}">${renderSectionedFields(adv,d)}</div></div>`:""}
+    </div>
+    ${externalActions?"":`<div class="form-actions"><div class="action-status" data-run-status="${esc(t.id)}">${statusInlineHTML(t)}</div><div class="form-btn-group">${formButtonsHTML(t,fg)}</div></div>`}
+  </div>`;
+}
+
+function profileRowActionsHTML(spec,e){
+  return `<div class="prof-actions">${(spec.actions||[]).map(a=>`<button class="btn sm ${a.primary?"primary":""} ${a.danger?"danger":""}" data-profile-btn="${esc(a.actionId)}" data-do="run-profile-action" data-id="${esc(a.actionId)}" data-entry="${esc(e.id)}" data-load="${a.loadEntry?1:0}" data-label="${esc(a.label)}" title="${esc(a.label)}${a.loadEntry?"（先按该行载入参数）":""}">${esc(a.label)}</button>`).join("")}<button class="btn sm ghost" data-do="open-detail" data-entry="${esc(e.id)}" title="进入详情态并回填表单">详情</button></div>`;
+}
+function profileItemsHTML(t,mode){
+  const pg=curPage(t),ps=profilesSpec(pg);if(!ps)return "";
+  const es=entriesFor(t),sel=S.selectedByTool[t.id];
+  if(!es.length)return `<div style="padding:34px;text-align:center;color:var(--text-3);font-size:12px">${esc(ps.empty||"（暂无数据）")}</div>`;
+  return es.map(e=>{
+    if(mode==="compact")return `<div class="obj-card ${sel===e.id?"selected":""}" data-do="select-obj" data-entry="${esc(e.id)}"><div class="obj-card-top"><div class="obj-card-title">${esc(e.title)}</div><span class="pill ${esc(e.status)}"><i></i>${esc(statusText(e.status,e.statusLabel))}</span></div><div class="obj-card-sub">${esc(e.sub)}</div><div class="obj-card-meta">${e.meta.map(m=>`<span class="chip">${esc(m)}</span>`).join("")}</div></div>`;
+    return `<div class="prof-row" data-entry-row="${esc(e.id)}"><div class="prof-avatar">${esc(e.title.trim()[0]||"?")}</div><div><div class="prof-title" data-do="open-detail" data-entry="${esc(e.id)}">${esc(e.title)}</div><div class="prof-sub">${esc(e.sub)}</div><div class="prof-meta" style="margin-top:4px">${e.meta.map(m=>`<span class="chip">${esc(m)}</span>`).join("")}</div></div><div><span class="pill ${esc(e.status)}"><i></i>${esc(statusText(e.status,e.statusLabel))}</span></div><div class="mono" style="font-size:10.5px;color:var(--text-3)">${esc(e.id)}</div>${profileRowActionsHTML(ps,e)}</div>`;
+  }).join("");
+}
+function renderProfilesView(t,v,compact=false){
+  const ps=v.profiles,es=entriesFor(t);
+  return `<div class="${compact?"":"profiles-view"} ${compact?"":"view-unit"}" data-view-id="${esc(v.id)}" data-view-kind="profiles">
+    ${compact?"":`<div class="prof-toolbar"><div class="prof-count">${esc(v.title)} <span>共 ${es.length} 条 · 保留 NewLabel、全部 ProfileActions 与详情入口</span></div><span class="sp"></span><input class="mini-input" placeholder="搜索名称 / 摘要…" value="${esc(S.listFilter[t.id]||"")}" data-input="prof-filter"><button class="btn" data-do="reset-prof-filter">重置</button><button class="btn primary" data-do="new-detail">${icon("plus",12)}${esc(ps.newLabel||"新建")}</button></div>
+    <div class="prof-table-head" style="grid-template-columns:36px minmax(150px,1fr) 86px minmax(130px,.55fr) auto"><span></span><span>名称 / 摘要</span><span style="text-align:center">状态</span><span>条目 ID</span><span style="text-align:right">操作</span></div>`}
+    <div class="${compact?"":"profile-items"}" data-prof-items="${esc(v.id)}">${profileItemsHTML(t,compact?"compact":"full")}</div>
+  </div>`;
+}
+function rowsForTable(t,v){
+  const cols=v.table.columns.map(c=>c.title),vid=v.id;
+  const out=[];
+  for(let i=0;i<10;i++){
+    const n=i+1,outRow=cols.map(c=>{
+      if(c==="对象名称")return ["ifName","ifDescr","ifType","ifOperStatus","ifAdminStatus","sysName","sysUpTime","ifIndex"][i%8]+"."+(i+1);
+      if(c==="OID")return ".1.3.6.1.2.1.2.2.1."+(2+i%7)+"."+(i+1);
+      if(c==="数据类型")return ["DisplayString","INTEGER","OCTET STRING","TruthValue"][i%4];
+      if(c==="模块")return ["IF-MIB","SNMPv2-MIB","RFC1213-MIB"][i%3];
+      if(c==="描述")return ["Interface name for Ethernet port","Admin status of interface","System contact information"][i%3];
+      if(c==="时间"||c==="接收时间")return `2026-12-24 09:${40+i}:`+String(10+i).padStart(2,"0");
+      if(c==="对端")return "127.0.0.1:"+(52000+i);
+      if(c==="主机")return ["core-sw-01","edge-fw-02","mock-router-01"][i%3];
+      if(c==="Facility")return ["local7 (23)","daemon (3)","local4 (20)"][i%3];
+      if(c==="Severity")return ["info (6)","err (3)","notice (5)"][i%3];
+      if(c==="标签"||c==="应用")return ["mockd","bgpd","sshd"][i%3];
+      if(c==="#"||c==="序号")return String(i+1);
+      if(c==="匹配")return i<8?"✓ 匹配":"✗ 未匹配";
+      if(c==="字段映射")return "{ifname=GE0/0/"+(i+1)+", state=down}";
+      if(c==="原始报文")return "Dec 24 09:40:11 router mockd: interface GE0/0/"+(i+1)+" link down";
+      if(c==="类型")return ["sensor","sel","fru"][i%3];
+      if(c==="名称")return ["CPU0 Temp","Fan 1 RPM","PSU1 Temp","SEL Entry "+(i+1)][i%4];
+      if(c==="值")return String(40+i*2);
+      if(c==="单位")return i%3===0?"degrees C":"RPM";
+      if(c==="状态")return i===4?"warn":"ok";
+      if(c==="实体 / 序号")return "0x0"+(i+1);
+      if(c==="目标")return ["10.0.0.1","10.0.0.2","192.168.1.1"][i%3];
+      if(c==="发送")return "4";if(c==="丢包率")return i===6?"25%":"0%";if(c==="平均 RTT")return (1.2+i*.7).toFixed(2)+" ms";
+      if(c==="内容"||c.includes("结果"))return "interface GE0/0/"+(i+1)+" link protocol up";
+      return cols.length?"值 "+(i+1):"";
+    });
+    out.push(outRow);
+  }
+  const fl=(S.tableFilter[vid]||"").toLowerCase();return fl?out.filter(r=>r.join(" ").toLowerCase().includes(fl)):out;
+}
+function renderTableBody(v){const rows=rowsForTable(null,v);return rows.length?rows.map(r=>`<tr>${v.table.columns.map((c,j)=>`<td class="${/OID|OID|时间|#|地址|目标/.test(c.title)?"mono":""}" title="${esc(r[j]||"")}">${esc(r[j]||"")}</td>`).join("")}</tr>`).join(""):`<tr><td colspan="${v.table.columns.length}" style="padding:24px;text-align:center;color:var(--text-3)">${esc(v.table.empty||"（暂无数据）")}</td></tr>`}
+function renderTableView(t,v){
+  const tb=v.table,size=tb.pageSize||50,total=1284,pages=Math.ceil(total/size),pgNo=Math.min(pages,S.tablePage[v.id]||1);
+  return `<div class="table-view view-unit" data-view-id="${esc(v.id)}" data-view-kind="table">
+    <div class="pane-head">${icon("layers",14)}<span class="pane-title">${esc(v.title)}</span><span class="pane-sub" data-tbl-count="${esc(v.id)}">共 ${total.toLocaleString()} 条${tb.sourceDriven?" · 数据源驱动分页":" · 动作推送"}</span><span class="sp"></span>${tb.sourceDriven?`<input class="mini-input" style="width:150px;height:26px" placeholder="筛选…" value="${esc(S.tableFilter[v.id]||"")}" data-input="tbl-filter" data-view="${esc(v.id)}">`:""}<button class="btn sm ghost" data-do="refresh-table">刷新</button></div>
+    <div class="table-scroll"><table class="grid"><thead><tr>${tb.columns.map(c=>`<th style="${c.width?`width:${c.width}px`:""};text-align:${esc(c.align||"left")}">${esc(c.title)}</th>`).join("")}</tr></thead><tbody class="tbl-body" data-tbl-body="${esc(v.id)}">${renderTableBody(v)}</tbody></table></div>
+    ${tb.sourceDriven?`<div class="table-pager"><span class="mono">PageSize = ${size} · LIMIT / OFFSET</span><span class="sp"></span><button class="btn sm" data-do="tbl-page" data-delta="-1" data-view="${esc(v.id)}" ${pgNo<=1?"disabled":""}>上一页</button><span>第 ${pgNo} / ${pages} 页</span><button class="btn sm" data-do="tbl-page" data-delta="1" data-view="${esc(v.id)}" ${pgNo>=pages?"disabled":""}>下一页</button></div>`:""}
+  </div>`;
+}
+function renderLogView(t,v){
+  const lines=S.logLines&&S.logLines[v.id]?S.logLines[v.id]:genericLogs(v);if(!S.logLines)S.logLines={};if(!S.logLines[v.id])S.logLines[v.id]=lines.slice();
+  const cur=S.logLines[v.id];
+  return `<div class="log-view view-unit" data-view-id="${esc(v.id)}" data-view-kind="log"><div class="pane-head">${icon("terminal",14)}<span class="pane-title">${esc(v.title||v.logTitle||"运行日志")}</span><span class="pane-sub mono">${cur.length} 行</span><span class="sp"></span><button class="btn sm" data-do="copy-log">复制</button><button class="btn sm" data-do="clear-log" data-view="${esc(v.id)}">清空</button></div>
+  <div class="log-lines" data-log-lines="${esc(v.id)}">${cur.length?cur.map(l=>`<div class="log-line ${esc(l[0])}">${esc(l[1])}</div>`).join(""):"（暂无日志）"}</div></div>`;
+}
+function treeData(){
+  const kids=(prefix,labels)=>labels.map((l,i)=>({id:prefix+"."+(i+1),label:l,detail:prefix+"."+(i+1),hasChildren:i<4}));
+  return [
+    {id:"1.3.6.1",label:"internet (1.3.6.1)",detail:"iso.org.dod · MIB-2 根",hasChildren:true,_kids:[
+      {id:"1.3.6.1.2",label:"mgmt (1.3.6.1.2)",detail:"mib-2 子树",hasChildren:true,_kids:[
+        {id:"1.3.6.1.2.1",label:"mib-2 (1.3.6.1.2.1)",detail:"IETF 标准管理对象",hasChildren:true,_kids:[
+          {id:"1.3.6.1.2.1.1",label:"system (1.3.6.1.2.1.1)",detail:"系统组 · 8 节点",hasChildren:true,_kids:[{id:"1.3.6.1.2.1.1.1",label:"sysDescr (1)",detail:"SNMPv2-MIB · DisplayString",hasChildren:false},{id:"1.3.6.1.2.1.1.5",label:"sysName (5)",detail:"SNMPv2-MIB · DisplayString",hasChildren:false}]},
+          {id:"1.3.6.1.2.1.2",label:"interfaces (1.3.6.1.2.1.2)",detail:"接口组",hasChildren:true,_kids:[
+            {id:"1.3.6.1.2.1.2.2",label:"ifTable (1.3.6.1.2.1.2.2)",detail:"接口表 · 行节点 ifEntry",hasChildren:true,_kids:[
+              {id:"1.3.6.1.2.1.2.2.1",label:"ifEntry (1)",detail:"SEQUENCE",hasChildren:true,_kids:[{id:"1.3.6.1.2.1.2.2.1.1",label:"ifIndex (1)",detail:"INTEGER · 索引",hasChildren:false},{id:"1.3.6.1.2.1.2.2.1.2",label:"ifDescr (2)",detail:"DisplayString",hasChildren:false},{id:"1.3.6.1.2.1.2.2.1.8",label:"ifOperStatus (8)",detail:"INTEGER { up(1), down(2), testing(3) }",hasChildren:false}]}
+            ]}
+          ]},
+          {id:"1.3.6.1.2.1.4",label:"ip (1.3.6.1.2.1.4)",detail:"IP 组",hasChildren:true,_kids:[]}
+        ]}
+      ]},
+      {id:"1.3.6.1.4",label:"private (1.3.6.1.4.1)",detail:"企业私有 MIB 根",hasChildren:true,_kids:[{id:"1.3.6.1.4.1.2011",label:"huawei (2011)",detail:"华为私有 MIB",hasChildren:true,_kids:[]}]}
+    ]}
+  ];
+}
+function renderTreeView(t,v){
+  const roots=treeData();let flat=[];const walk=(nodes,depth)=>nodes.forEach(n=>{flat.push({n,depth});if(n.hasChildren&&S.treeExpand[n.id]){let kids=n._kids&&n._kids.length?n._kids:lazyKids(n);if(!n._kids)n._kids=kids;walk(kids,depth+1)}});walk(roots,0);
+  const rowHTML=(x)=>`<div class="tree-row ${S.treeSel===x.n.id?"sel":""}" style="padding-left:${6+x.depth*16}px" data-do="tree-select" data-id="${esc(x.n.id)}" data-has="${x.n.hasChildren?1:0}"><span class="tree-tg" data-do="tree-toggle" data-id="${esc(x.n.id)}" data-e="${x.n.hasChildren?1:0}">${x.n.hasChildren?(S.treeExpand[x.n.id]?"▾":"▸"):""}</span><span class="mono" style="font-size:11.5px">${esc(x.n.label)}</span><span class="tree-detail">${esc(x.n.detail)}</span></div>`;
+  return `<div class="tree-view view-unit" data-view-id="${esc(v.id)}" data-view-kind="tree"><div class="pane-head">${icon("mib",14)}<span class="pane-title">${esc(v.title||v.tree.title||"OID 前缀树")}</span><span class="pane-sub">可见 ${flat.length} 项 · 懒加载 Children</span><span class="sp"></span>${v.tree.selectable&&S.treeSel?`<span class="pane-sub mono" style="max-width:220px;overflow:hidden;text-overflow:ellipsis">已选: ${esc(S.treeSel)}</span>`:""}</div><div class="tree-list">${flat.map(rowHTML).join("")}</div></div>`;
+}
+function lazyKids(n){return [1,2,3].map(i=>({id:n.id+"."+i,label:n.label.split(" ")[0]+"Sub"+i+" ("+i+")",detail:n.id+"."+i,hasChildren:i<2}))}
+
+/* ================= 页面组装：列表态 + 多视图布局引擎 ================= */
+function partitionViews(pg){return {
+  profiles:pg.views.filter(v=>v.kind==="profiles"&&v.profiles),
+  forms:pg.views.filter(v=>v.kind==="form"&&v.form),
+  results:pg.views.filter(v=>v.kind==="table"||v.kind==="tree"),
+  logs:pg.views.filter(v=>v.kind==="log")
+}}
+function listWorkspaceHTML(t,pg){
+  const parts=partitionViews(pg);
+  return `<div class="dock-rows"><div style="flex:1;min-height:0;display:flex;flex-direction:column;background:var(--surface)">${parts.profiles.map(v=>renderProfilesView(t,v,false)).join("")}</div>${parts.logs.map(v=>`<div style="height:156px;flex-shrink:0;border-top:1px solid var(--line)">${renderLogView(t,v)}</div>`).join("")}</div>`;
+}
+function hasInlineAction(pg,actionId){return pg.views.some(v=>v.form&&v.form.fields.some(f=>(f.inlineActions||[]).some(a=>a.actionId===actionId)))}
+function shouldCompactQuery(pg){const p=partitionViews(pg),nf=p.forms.reduce((a,f)=>a+f.form.fields.length,0);return p.results.length>0&&p.logs.length===0&&nf>0&&nf<=4}
+function compactQueryFormHTML(t,v,externalButtons=false){
+  const d=draftFor(t,curPage(t),v.id),fields=v.form.fields||[];
+  return `<div class="query-bar-pane view-unit" data-view-id="${esc(v.id)}" data-view-kind="form"><div class="query-bar-top">${icon("search",14)}<span class="pane-title" style="font-size:12.5px;font-weight:650">${esc(v.title)}</span><span class="chip">${fields.length} 字段 · 紧凑查询条</span>${v.form.note?`<span style="font-size:10.5px;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:52%">${esc(v.form.note)}</span>`:""}</div><div class="query-bar-fields">${fields.map(f=>`<div class="qf">${fieldHTML(f,d,v.id)}</div>`).join("")}<div class="query-bar-actions"><div class="action-status" data-run-status="${esc(t.id)}">${statusInlineHTML(t)}</div>${externalButtons?`<span class="f-hint">操作按钮见上方动作甲板</span>`:formButtonsHTML(t,v.form)}</div></div></div>`;
+}
+function compactBrowserHTML(t,pg,externalButtons){
+  const p=partitionViews(pg);
+  const results=p.results.map(v=>v.kind==="table"?renderTableView(t,v):renderTreeView(t,v)).join("");
+  return `<div class="result-browser">${p.forms.map(v=>compactQueryFormHTML(t,v,externalButtons)).join("")}<div class="result-body">${results}</div></div>`;
+}
+function rightLogContent(t,pg,logs){
+  if(!hasInlineAction(pg,"preview"))return logs.map(v=>renderLogView(t,v)).join("");
+  const pk=previewPackets()[0],d=draftFor(t,pg),tplLines=String(d.templates||"").split("\n").filter(x=>x.trim()).length;
+  const tokCount=(pg.views.filter(v=>v.form).flatMap(v=>v.form.fields).find(f=>f.key==="templates")?.varGroups||[]).reduce((a,g)=>a+(g.tokens||[]).length,0);
+  return `<div class="side-log-stack"><div class="preview-deck"><div class="pd-head">${icon("send",13)}<span>报文预览与发送目标</span><span class="chip">对应「预览报文」动作</span><span class="sp"></span><button class="btn sm" data-do="run-inline" data-id="preview" data-label="预览报文">生成预览</button></div><div class="pd-packet">${esc(pk)}</div><div class="pd-metrics"><div class="pd-metric"><b class="mono">${esc(String(d.transport||"udp").toUpperCase())} · ${esc(d.port||1514)}</b><span>目标 ${esc(d.host||"127.0.0.1")}</span></div><div class="pd-metric"><b class="mono">${esc(String(d.facility||"23 · local7"))}</b><span>Severity ${esc(String(d.severity||"6 · info"))}</span></div><div class="pd-metric"><b>${tplLines} 行模板 · ${tokCount} 变量</b><span>Presets / VarGroups 已启用</span></div></div></div><div style="min-height:0;overflow:hidden">${logs.map(v=>renderLogView(t,v)).join("")}</div></div>`;
+}
+/* A：停靠式工作区（Form/Result 左右停靠 + Log 底部通栏；无 Table 时 Form/Log 左右停靠） */
+function aDetailWorkspace(t,pg){
+  if(shouldCompactQuery(pg))return compactBrowserHTML(t,pg,false);
+  const p=partitionViews(pg);
+  if(p.results.length&&p.logs.length)return `<div class="dock-rows"><div class="dock-upper" style="grid-template-columns:minmax(370px,43%) minmax(0,1fr)">${p.forms.map(v=>`<div class="dock-pane">${renderFormPane(t,v,false)}</div>`).join("")}<div class="dock-pane">${p.results.map(v=>v.kind==="table"?renderTableView(t,v):renderTreeView(t,v)).join("")}</div></div>${p.logs.map(v=>`<div class="log-dock">${renderLogView(t,v)}</div>`).join("")}</div>`;
+  if(p.results.length)return `<div class="dock-cols" style="grid-template-columns:minmax(330px,36%) minmax(0,1fr)">${p.forms.map(v=>`<div class="dock-pane">${renderFormPane(t,v,false)}</div>`).join("")}<div class="dock-pane">${p.results.map(v=>v.kind==="table"?renderTableView(t,v):renderTreeView(t,v)).join("")}</div></div>`;
+  if(p.logs.length)return `<div class="dock-cols" style="grid-template-columns:minmax(0,60%) minmax(300px,40%)">${p.forms.map(v=>`<div class="dock-pane">${renderFormPane(t,v,false)}</div>`).join("")}<div class="dock-pane">${rightLogContent(t,pg,p.logs)}</div></div>`;
+  return `<div style="height:100%;overflow:auto">${p.forms.map(v=>`<div style="max-width:1050px;margin:0 auto">${renderFormPane(t,v,false)}</div>`).join("")}</div>`;
+}
+/* B：左 Form + 右侧 Table/Tree 与 Log 上下栈，所有视图同屏可见 */
+function bDetailWorkspace(t,pg){
+  if(shouldCompactQuery(pg))return compactBrowserHTML(t,pg,false);
+  const p=partitionViews(pg);
+  if(p.results.length)return `<div class="b-detail-main" style="grid-template-columns:minmax(330px,42%) minmax(0,1fr)">${p.forms.map(v=>`<div style="min-height:0;overflow:hidden">${renderFormPane(t,v,false)}</div>`).join("")}<div class="b-right-stack" style="${p.logs.length?"":"grid-template-rows:1fr"}"><div>${p.results.map(v=>v.kind==="table"?renderTableView(t,v):renderTreeView(t,v)).join("")}</div>${p.logs.map(v=>`<div>${renderLogView(t,v)}</div>`).join("")}</div></div>`;
+  if(p.logs.length)return `<div class="b-detail-main" style="grid-template-columns:minmax(0,61%) minmax(280px,39%)">${p.forms.map(v=>`<div style="min-height:0;overflow:hidden">${renderFormPane(t,v,false)}</div>`).join("")}<div style="min-height:0;overflow:hidden;border-left:1px solid var(--line)">${rightLogContent(t,pg,p.logs)}</div></div>`;
+  return `<div style="height:100%;overflow:auto">${p.forms.map(v=>`<div style="max-width:980px;margin:0 auto">${renderFormPane(t,v,false)}</div>`).join("")}</div>`;
+}
+/* C：动作甲板上置 + 12 栅格画布 */
+function cDetailWorkspace(t,pg){
+  if(shouldCompactQuery(pg))return compactBrowserHTML(t,pg,true);
+  const p=partitionViews(pg);
+  if(p.results.length)return `<div class="c-canvas" style="grid-template-columns:minmax(340px,5fr) minmax(0,7fr)"><div class="deck-panel">${p.forms.map(v=>renderFormPane(t,v,true)).join("")}</div><div style="display:grid;grid-template-rows:${p.logs.length?"minmax(0,1.35fr) minmax(105px,1fr)":"1fr"};gap:10px;min-height:0"><div class="deck-panel">${p.results.map(v=>v.kind==="table"?renderTableView(t,v):renderTreeView(t,v)).join("")}</div>${p.logs.map(v=>`<div class="deck-panel">${renderLogView(t,v)}</div>`).join("")}</div></div>`;
+  if(p.logs.length)return `<div class="c-canvas" style="grid-template-columns:minmax(0,58%) minmax(300px,42%)"><div class="deck-panel">${p.forms.map(v=>renderFormPane(t,v,true)).join("")}</div><div class="deck-panel">${rightLogContent(t,pg,p.logs)}</div></div>`;
+  return `<div class="c-canvas" style="display:block;overflow:auto;height:100%">${p.forms.map(v=>`<div class="deck-panel" style="margin-bottom:10px">${renderFormPane(t,v,true)}</div>`).join("")}</div>`;
+}
+function cActionDeckHTML(t,pg){
+  const forms=pg.views.filter(v=>v.kind==="form");if(!forms.length)return "";
+  return `<div class="c-action-deck"><span class="deck-kicker">ACTION DECK</span><span style="font-size:11.5px;color:var(--text-2);font-weight:600">${esc(forms[0].title)} · 动作条</span><div class="action-status" data-run-status="${esc(t.id)}" style="margin-left:8px">${statusInlineHTML(t)}</div><span class="sp"></span><div class="form-btn-group">${forms.map(f=>formButtonsHTML(t,f.form)).join("")}</div></div>`;
+}
+
+// ---- shells ----
+/* ================= 三套全局外壳（共用同一工作区与 Schema） ================= */
+function toolIcon(t){return icon(t.icon||"box",15)}
+function toolPagesMeta(t){return t.pages.length>1?`${t.pages.length} 页签`:`${t.pages[0].views.length} 视图`}
+function runningForTool(id){return Object.values(S.running).filter(r=>r.toolId===id)}
+function navItemHTML(t,cls){
+  const r=runningForTool(t.id).length>0,active=S.scene==="workbench"&&S.toolId===t.id;
+  return `<div class="${cls} ${active?"active":""}" data-tool-id="${esc(t.id)}" data-do="switch-tool" data-id="${esc(t.id)}" title="${esc(t.name)} · ${esc(TOOL_DESC[t.id]||t.name)}"><span class="${cls==="tool-item"?"t-ico":"b-ico"}">${toolIcon(t)}</span><span class="${cls==="tool-item"?"t-name":"b-name"}">${esc(t.name)}</span>${r?`<span class="run-dot" title="有运行中的任务"></span>`:(t.kind==="plugin"?`<span class="t-tag">插件</span>`:`<span class="b-meta">${t.pages.length>1?t.pages.length:""}</span>`)}</div>`;
+}
+function groupNavHTML(tools,itemCls,groupHeadCls){
+  return ["parse","mock","plugins"].map(g=>{const list=tools.filter(t=>t.group===g);if(g!=="plugins"&&!list.length)return "";if(g==="plugins"&&!list.length)return `<div class="${groupHeadCls}"><span>插件工具</span><span class="cnt">0</span></div><div style="padding:4px 14px 8px;font-size:11px;color:#7d8ea6">暂无已启用插件 · <a style="color:#6fb2ff;cursor:pointer" data-do="open-plugin-settings">管理插件</a></div>`;
+    return `<div class="${groupHeadCls}"><span>${GROUPS[g].name}</span><span class="cnt">${list.length}</span></div>`+list.map(t=>navItemHTML(t,itemCls)).join("");
+  }).join("");
+}
+function pageTabsHTML(t){if(t.pages.length<2)return "";return `<div class="page-tabs">${t.pages.map(p=>`<button class="page-tab ${curPage(t).id===p.id?"active":""}" data-page-id="${esc(p.id)}" data-do="switch-page" data-page="${esc(p.id)}">${esc(p.title)}<span class="chip">${p.views.length}</span></button>`).join("")}</div>`}
+function modeSwitchHTML(t,pg,labels){
+  if(!hasProfiles(pg))return `<span class="chip">当前页无 Profiles 视图 · 共 ${pg.views.length} 个 ViewSpec</span>`;
+  const list=getMode(t)==="list";
+  return `<div class="seg"><button class="${!list?"active":""}" data-do="set-mode" data-mode="detail">${labels[0]}</button><button class="${list?"active":""}" data-do="set-mode" data-mode="list">${labels[1]}</button></div>`;
+}
+function headCommonActions(t,pg){
+  const p=partitionViews(pg);let h="";
+  if(hasProfiles(pg)){const ps=profilesSpec(pg);h+=`<button class="btn sm" data-do="open-profiles-modal" title="查看完整列表、搜索、新建与全部 ProfileActions">${esc(ps.title||"配置档")} · ${entriesFor(t).length}</button>`}
+  if(p.forms.length){const n=p.forms.reduce((a,f)=>a+f.form.fields.length,0);h+=`<button class="btn sm" data-do="open-fieldmap">字段清单 ${n}</button>`}
+  return h;
+}
+function tasksButtonHTML(dark=false){const n=Object.keys(S.running).length;return `<button class="${dark?"c-task-btn":"top-pill"}" data-do="toggle-tasks" title="打开全局运行任务中心（工具内原动作按钮与日志保持不变）">${icon("task",14)}<span>${n?`${n} 个任务运行中`:"运行任务中心"}</span></button>`}
+function cmdButtonHTML(){return `<button class="top-pill" data-do="open-cmd" title="搜索全部 8 个内置工具、页签与设置（Ctrl+K）">${icon("search",13)}<span>快速跳转</span><span class="kbd">Ctrl K</span></button>`}
+function shellSceneContent(){
+  if(S.scene==="settings")return renderSettings();
+  if(S.scene==="blueprint")return renderBlueprint();
+  if(S.scene==="audit")return renderAudit();
+  return "";
+}
+function nonWorkbenchTitle(){
+  return {settings:["设置中心","Python 环境 · ipmitool · 插件 · 外观 · 软件日志 · 目录与关于（6 个模块全部保留）"],blueprint:["整体 UI 架构蓝图",SCHEMES[S.scheme].name+" · "+SCHEMES[S.scheme].sub+" · 布局槽位、路由、状态与插件契约"],audit:["零删减完整性核对","源码 AST 精确统计：字段、按钮、列表动作、页签、表格列与设置项"]}[S.scene]||["工作台",""];
+}
+
+function shellA(){
+  const t=curTool(),pg=curPage(t),tools=allTools(),mode=getMode(t),isWB=S.scene==="workbench";
+  const work=isWB?`<div class="content-head"><div class="tool-ico">${toolIcon(t)}</div><div><h1>${esc(t.name)}</h1><div class="sub">${esc(TOOL_DESC[t.id]||t.name)} · ${esc(GROUPS[t.group].name)}</div></div><span class="chip mono">${toolPagesMeta(t)}</span><div class="head-actions">${modeSwitchHTML(t,pg,["详情停靠","配置档列表"])}${headCommonActions(t,pg)}</div></div>${pageTabsHTML(t)}<div class="work-body">${(mode==="list"&&hasProfiles(pg))?listWorkspaceHTML(t,pg):aDetailWorkspace(t,pg)}</div>`:`<div class="content-head"><div><h1>${esc(nonWorkbenchTitle()[0])}</h1><div class="sub">${esc(nonWorkbenchTitle()[1])}</div></div><div class="head-actions"><button class="btn primary sm" data-do="back-workbench">返回工具工作台</button></div></div><div style="flex:1;min-height:0;overflow:hidden">${shellSceneContent()}</div>`;
+  return `<div class="shell-a">
+    <aside class="rail-a">
+      <div class="rail-logo" title="IT Ops Toolkit"><img src="${BRAND_WHITE}" alt="品牌标识" style="background:transparent"></div>
+      <button class="rail-btn ${isWB?"active":""}" data-do="back-workbench" title="工具工作台（全部 8 个内置工具 + 插件）">${icon("box",19)}</button>
+      <button class="rail-btn" data-do="toggle-tasks" title="全局运行任务中心">${icon("task",19)}${Object.keys(S.running).length?`<span class="rail-badge">${Object.keys(S.running).length}</span>`:""}</button>
+      <button class="rail-btn" data-do="open-cmd" title="命令中心 Ctrl+K">${icon("search",19)}</button>
+      <button class="rail-btn ${S.scene==="blueprint"?"active":""}" data-do="open-scene" data-scene="blueprint" title="当前方案整体架构蓝图">${icon("layers",19)}</button>
+      <div style="flex:1"></div>
+      <button class="rail-btn" data-do="quick-theme" title="切换浅色 / 深色外观预览">${icon("sun",18)}</button>
+      <button class="rail-btn ${S.scene==="settings"?"active":""}" data-do="open-scene" data-scene="settings" title="设置中心">${icon("settings",19)}</button>
+    </aside>
+    <aside class="side-a">
+      <div class="brand-strip"><img src="${BRAND_WHITE}" alt="品牌犬形图标"><div><div class="brand-name">IT Ops Toolkit</div><div class="brand-sub">NETWORK OPS WORKBENCH</div></div></div>
+      <div class="side-search"><input placeholder="筛选工具…" data-input="tool-filter"></div>
+      <div class="side-scroll" data-tool-nav>${groupNavHTML(tools,"tool-item","side-group-head")}</div>
+      <div class="side-foot"><div class="health-line"><span style="color:#39d69a">●</span><span>Python 3.12.8</span><b>.venv</b></div><div class="health-line"><span style="color:#39d69a">●</span><span>ipmitool</span><b>PATH</b></div><div class="health-line"><span style="color:#6fb2ff">●</span><span>MyGo 原生渲染</span><b>v0.7</b></div></div>
+    </aside>
+    <main class="main-a">
+      <div class="topbar-a"><button class="icon-btn" data-do="history-back" title="后退 (ui.Router.Back)">${icon("back",15)}</button><button class="icon-btn" data-do="history-fwd" title="前进 (ui.Router.Forward)">${icon("fwd",15)}</button><div class="crumb"><span>IT Ops Toolkit</span><span>/</span><span>${isWB?esc(GROUPS[t.group].name):esc(nonWorkbenchTitle()[0])}</span>${isWB?`<span>/</span><b>${esc(t.name)}</b>`:""}</div><span class="sp"></span>${cmdButtonHTML()}${tasksButtonHTML()}<button class="btn sm ghost" data-do="open-scene" data-scene="audit">功能核对</button></div>
+      ${work}
+    </main>
+  </div>`;
+}
+
+function renderBObjectColumn(t,pg){
+  const ps=profilesSpec(pg);if(!ps)return "";
+  const v=pg.views.find(x=>x.kind==="profiles"),sf=S.listStatusFilter[t.id]||"all";
+  const entries=SAMPLE_PROFILES[t.id]||sampleGenericEntries(t);
+  const sel=entries.find(e=>e.id===S.selectedByTool[t.id])||entries[0];
+  return `<aside class="b-objects">
+    <div class="obj-head"><div class="obj-title-row"><span class="obj-title">${esc(ps.title||v.title)}</span><span class="chip">${entries.length}</span><span class="sp"></span><button class="btn sm primary" data-do="new-detail">${icon("plus",11)}${esc(ps.newLabel||"新建")}</button></div><div class="obj-sub">持久对象栏 · 切换对象不丢失未保存草稿</div>
+      <div class="obj-search-row"><input class="mini-input" placeholder="搜索名称 / 摘要…" value="${esc(S.listFilter[t.id]||"")}" data-input="prof-filter"></div>
+      <div class="obj-filters"><button class="obj-filter ${sf==="all"?"active":""}" data-do="obj-status" data-s="all">全部</button><button class="obj-filter ${sf==="running"?"active":""}" data-do="obj-status" data-s="running">运行中</button><button class="obj-filter ${sf==="other"?"active":""}" data-do="obj-status" data-s="other">非运行</button></div>
+    </div>
+    <div class="obj-list" data-prof-items="${esc(v.id)}">${profileItemsHTML(t,"compact")}</div>
+    <div class="obj-actions-strip"><div class="obj-actions-label"><span>选中对象操作</span><span>对应 ProfileActions</span></div><div class="obj-actions-btns">${sel?(ps.actions||[]).map(a=>`<button class="btn sm ${a.primary?"primary":""} ${a.danger?"danger":""}" data-profile-btn="${esc(a.actionId)}" data-do="run-profile-action" data-id="${esc(a.actionId)}" data-entry="${esc(sel.id)}" data-load="${a.loadEntry?1:0}" data-label="${esc(a.label)}">${esc(a.label)}</button>`).join("")+`<button class="btn sm ghost" data-do="open-detail" data-entry="${esc(sel.id)}">详情</button>`:""}</div></div>
+  </aside>`;
+}
+function shellB(){
+  const t=curTool(),pg=curPage(t),tools=allTools(),mode=getMode(t),isWB=S.scene==="workbench";
+  const hasObj=isWB&&hasProfiles(pg)&&mode==="detail";
+  const body=isWB?`<div class="b-toolhead"><div class="b-tool-title-row"><div class="tool-ico" style="width:34px;height:34px">${toolIcon(t)}</div><div><h1>${esc(t.name)}</h1><p>${esc(TOOL_DESC[t.id]||t.name)} · ${esc(GROUPS[t.group].name)}</p></div><span class="sp"></span><div class="head-actions">${modeSwitchHTML(t,pg,["主从工作区","全宽列表"])}${headCommonActions(t,pg)}</div></div>${pageTabsHTML(t)}</div><div class="b-detail">${(mode==="list"&&hasProfiles(pg))?listWorkspaceHTML(t,pg):bDetailWorkspace(t,pg)}</div>`:`<div class="b-toolhead"><div class="b-tool-title-row"><div><h1>${esc(nonWorkbenchTitle()[0])}</h1><p>${esc(nonWorkbenchTitle()[1])}</p></div><span class="sp"></span><button class="btn primary sm" data-do="back-workbench">返回工具工作台</button></div></div><div style="flex:1;min-height:0;overflow:hidden">${shellSceneContent()}</div>`;
+  return `<div class="shell-b ${hasObj?"has-obj":"no-obj"}">
+    <aside class="b-nav"><div class="b-brand"><img src="${BRAND_WHITE}" alt="品牌标识"><div><div class="n">IT Ops Toolkit</div><div class="s">Infrastructure Suite</div></div></div>
+      <div class="b-nav-label">工具导航 · TOOLS</div><div style="flex:1;min-height:0;overflow:auto" data-tool-nav>${groupNavHTML(tools,"b-tool","b-nav-label")}</div>
+      <div class="b-bottom"><div class="b-runtime">Python 3.12 <span>就绪</span><br>ipmitool <span>就绪</span><br>插件进程 <span>${PLUGIN_CATALOG.filter(p=>p.enabled).length} 在线</span></div><button class="b-tool ${S.scene==="blueprint"?"active":""}" style="width:100%;border:0;margin:7px 0 0" data-do="open-scene" data-scene="blueprint"><span class="b-ico">${icon("layers",16)}</span><span class="b-name">架构蓝图</span></button><button class="b-tool ${S.scene==="settings"?"active":""}" style="width:100%;border:0;margin:2px 0 0" data-do="open-scene" data-scene="settings"><span class="b-ico">${icon("settings",16)}</span><span class="b-name">设置中心</span></button></div>
+    </aside>
+    ${hasObj?renderBObjectColumn(t,pg):""}
+    <main class="b-main"><div class="b-topbar"><button class="icon-btn" data-do="history-back">${icon("back",15)}</button><button class="icon-btn" data-do="history-fwd">${icon("fwd",15)}</button><div class="crumb"><b>${isWB?esc(t.name):esc(nonWorkbenchTitle()[0])}</b><span>${isWB?"/ "+esc(pg.title):""}</span></div><span class="chip">经纬 Atlas</span><span class="sp"></span>${cmdButtonHTML()}${tasksButtonHTML()}<button class="icon-btn" data-do="open-scene" data-scene="settings" title="设置">${icon("settings",16)}</button></div>${body}</main>
+  </div>`;
+}
+
+function shellC(){
+  const t=curTool(),pg=curPage(t),tools=allTools(),isWB=S.scene==="workbench",mode=getMode(t);
+  const groupBtns=[{g:"parse",label:"数据解析"},{g:"mock",label:"模拟服务"},{g:"plugins",label:"插件工具"}].map(x=>`<button class="domain-btn ${S.mega===x.g?"open":""}" data-do="toggle-mega" data-g="${x.g}">${x.label} ▾</button>`).join("");
+  let center="";
+  if(isWB){
+    center=`<div class="c-toolhead"><div class="tool-ico">${toolIcon(t)}</div><div><h1>${esc(t.name)}</h1><div class="t-desc">${esc(pg.title)} · ${pg.views.map(v=>v.kind).join(" + ")}</div></div>${pageTabsHTML(t)}<span class="sp"></span><div class="head-actions">${modeSwitchHTML(t,pg,["详情画布","配置档列表"])}${headCommonActions(t,pg)}</div></div>${cActionDeckHTML(t,pg)}<div style="flex:1;min-height:0;overflow:hidden">${(mode==="list"&&hasProfiles(pg))?`<div style="height:100%;padding:10px">${listWorkspaceHTML(t,pg)}</div>`:cDetailWorkspace(t,pg)}</div>`;
+  }else{
+    center=`<div class="c-toolhead"><div><h1>${esc(nonWorkbenchTitle()[0])}</h1><div class="t-desc">${esc(nonWorkbenchTitle()[1])}</div></div><span class="sp"></span><button class="btn primary sm" data-do="back-workbench">返回工具工作台</button></div><div style="flex:1;min-height:0;overflow:hidden">${shellSceneContent()}</div>`;
+  }
+  const ribbonGroups=["parse","mock"].map(g=>`<div class="ribbon-group"><span class="ribbon-glabel">${GROUPS[g].name}</span>${tools.filter(x=>x.group===g).map(x=>`<button class="ribbon-tool ${isWB&&S.toolId===x.id?"active":""}" data-tool-id="${esc(x.id)}" data-do="switch-tool" data-id="${esc(x.id)}">${toolIcon(x)}${esc(x.name)}${runningForTool(x.id).length?'<span class="run-dot"></span>':""}</button>`).join("")}</div>`).join(`<span class="ribbon-sep"></span>`);
+  const plugTools=tools.filter(x=>x.group==="plugins");
+  return `<div class="shell-c">
+    <header class="c-global"><div class="c-brand"><img src="${BRAND_WHITE}" alt="品牌犬形图标"><span>IT Ops Toolkit</span></div>${groupBtns}<button class="c-search" data-do="open-cmd">${icon("search",13)}<span>搜索工具、页签或动作…</span><span class="kbd">Ctrl K</span></button><span class="sp"></span>${tasksButtonHTML(true)}<button class="c-icon-btn" data-do="quick-theme" title="切换主题">${icon("sun",16)}</button><button class="domain-btn ${S.scene==="settings"?"open":""}" data-do="open-scene" data-scene="settings" style="font-size:12px">设置</button></header>
+    <nav class="c-ribbon" data-tool-nav>${ribbonGroups}<span class="ribbon-sep"></span><span class="ribbon-glabel">插件</span>${plugTools.map(x=>`<button class="ribbon-tool ${isWB&&S.toolId===x.id?"active":""}" data-tool-id="${esc(x.id)}" data-do="switch-tool" data-id="${esc(x.id)}">${toolIcon(x)}${esc(x.name)}</button>`).join("")}<button class="ribbon-tool" data-do="open-plugin-settings">+ 管理插件</button><span class="sp"></span><button class="ribbon-tool ${S.scene==="blueprint"?"active":""}" data-do="open-scene" data-scene="blueprint">架构蓝图</button><button class="ribbon-tool ${S.scene==="audit"?"active":""}" data-do="open-scene" data-scene="audit">字段核对</button></nav>
+    <main class="c-body">${center}</main>
+  </div>`;
+}
+
+// ---- pages ----
+/* ================= 设置中心（完整 6 模块） ================= */
+function appLogText(){
+  return [
+    "2026-12-24 09:30:00 INFO  itops/main.go:84   应用启动 version=0.1.0 dataDir=D:\\ops-data",
+    "2026-12-24 09:30:01 INFO  plugin/manager.go  扫描插件目录 ./plugins，发现 2 个候选插件",
+    "2026-12-24 09:30:02 INFO  plugin/rpc.go      插件 net-ping v0.3.2 握手成功（stdio JSON-RPC）",
+    "2026-12-24 09:31:18 INFO  builtin/syslog     Syslog 接收监听启动 udp://127.0.0.1:1514",
+    "2026-12-24 09:35:42 WARN  builtin/snmpmock   监听端口 161 为特权端口，回退建议端口 1161",
+    "2026-12-24 09:40:05 ERROR builtin/syslog     连接 10.0.12.99:514 超时（已按策略跳过并继续）",
+    "2026-12-24 09:40:06 INFO  ui/queue.go        主线程事件批处理完成 n=42 dropped=0"
+  ].join("\n");
+}
+function renderSettings(){
+  const st=S.settings,tp=S.themePref;
+  return `<div class="settings-view" data-settings-scroll><div class="settings-inner">
+    <div class="settings-hero"><div><h1>设置中心</h1><p>6 个功能模块完整保留；上方锚点仅用于滚动定位，不使用隐藏其他设置的标签切换。</p></div><span class="chip">配置持久化于本地设置存储</span></div>
+    <div class="anchor-nav">${[["set-python","1 Python 环境"],["set-ipmi","2 IPMI 工具链"],["set-plugins","3 插件管理"],["set-appearance","4 外观"],["set-logs","5 软件运行日志"],["set-about","6 目录与关于"]].map(a=>`<button data-do="scroll-set" data-target="${a[0]}">${a[1]}</button>`).join("")}</div>
+    <div class="settings-grid">
+      <section class="set-card" id="set-python"><div class="set-head"><span class="set-num">01</span><div><h3>Python 运行环境</h3><p>需 Python ≥ 3.11（MIB 解析、Python 脚本工具链使用；Syslog 解析 / 发送 / 模板已是 Go 原生）。</p></div></div><div class="set-body">
+        <div style="font-size:11px;color:var(--text-3);margin-bottom:8px;line-height:1.5">留空自动探测顺序：<code>ITOPS_PYTHON</code> → 项目根 <code>.venv</code> → PATH → <code>py -3</code>（跳过 WindowsApps 占位）。</div>
+        <div class="path-row"><input class="control mono" data-input="setting-py" value="${esc(st.py)}" placeholder="留空自动探测"><button class="btn primary" data-do="py-save">保存</button><button class="btn" data-do="py-probe" ${st.probing?"disabled":""}>${st.probing?"探测中…":"探测"}</button></div>
+        <div class="f-hint" data-py-status>当前：${esc(st.pyState)}</div>
+      </div></section>
+      <section class="set-card" id="set-ipmi"><div class="set-head"><span class="set-num">02</span><div><h3>IPMI 工具链（ipmitool）</h3><p>用于 IPMI 采集工具的外部命令行程序；留空时从环境变量 PATH 查找。</p></div></div><div class="set-body">
+        <div class="path-row"><input class="control mono" data-input="setting-ipmi" value="${esc(st.ipmi)}" placeholder="留空从 PATH 查找 ipmitool"><button class="btn primary" data-do="ipmi-save">保存</button></div>
+        <div class="f-hint">当前：${esc(st.ipmiState)}</div>
+      </div></section>
+      <section class="set-card full" id="set-plugins"><div class="set-head"><span class="set-num">03</span><div><h3>插件管理</h3><p>插件为独立可执行程序，通过 stdio JSON-RPC 通信；插件只声明通用视图原语，工具入口随「启用」状态动态进入左侧插件分组。</p></div><span class="sp"></span><span class="chip">${PLUGIN_CATALOG.filter(p=>p.enabled).length} 个已启用</span></div><div class="set-body">
+        <div class="path-row" style="margin-bottom:10px"><input class="control mono" data-input="setting-plugdir" value="${esc(st.pluginDir)}" placeholder="选择包含 plugin.yaml 的插件源目录"><button class="btn primary" data-do="plugin-install">安装并启用</button><button class="btn" data-do="plugin-refresh">刷新</button></div>
+        ${PLUGIN_CATALOG.map(p=>{const stLabel=p.status==="running"?"运行中":(p.status==="exited"?"进程已退出":"未启用");return `<div class="plugin-row" data-plugin-row="${esc(p.id)}"><div><div class="plugin-name">${esc(p.name)} <span class="mono" style="font-weight:400;color:var(--text-3);font-size:11px">v${esc(p.version)}</span></div><div class="plugin-desc">${esc(p.desc)}</div></div><div><span class="pill ${p.status==="running"?"success":p.status==="exited"?"failed":"idle"}"><i></i>${stLabel}</span></div><div class="plugin-ops"><button class="btn sm" data-do="plugin-toggle" data-id="${esc(p.id)}">${p.enabled?"禁用":"启用"}</button><button class="btn sm danger" data-do="plugin-uninstall" data-id="${esc(p.id)}">卸载</button></div></div>`}).join("")}
+      </div></section>
+      <section class="set-card" id="set-appearance"><div class="set-head"><span class="set-num">04</span><div><h3>外观</h3><p>复用 MyGo 原生主题系统，与主题设置联动并持久化。</p></div></div><div class="set-body">
+        <div class="f-label">主题</div><div class="seg">${["跟随系统","浅色","深色"].map(x=>`<button class="${tp===x?"active":""}" data-do="theme-pref" data-v="${x}">${x}</button>`).join("")}</div>
+        <div class="f-hint" style="margin-top:8px">当前预览主题：${S.theme[S.scheme]==="dark"?"深色":"浅色"} · 切换仅作用于设计预览，正式实现由 appPalette 统一着色。</div>
+      </div></section>
+      <section class="set-card" id="set-logs"><div class="set-head"><span class="set-num">05</span><div><h3>软件运行日志</h3><p>只读预览 itops.log 末尾最多 200 行；鼠标拖选松开后自动复制到剪贴板，也支持 Ctrl+C / Ctrl+A。</p></div><span class="sp"></span><span class="chip" data-copy-badge style="display:${st.copied?"inline-flex":"none"};color:var(--ok)">已复制</span></div><div class="set-body">
+        <div class="path-bar"><span>logs\\itops.log</span><span>自动折行完整显示 · 最多 200 行</span></div>
+        <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap"><button class="btn" data-do="log-open">打开日志目录</button><button class="btn" data-do="log-refresh">刷新日志</button><span class="f-hint" data-copy-status style="margin:0">${st.copied?`已自动复制 ${st.copied} 个字符`:"提示：在下方文本中拖选一段文字，松开后自动复制。"}</span></div>
+        <div class="warn-banner">crash.log 非空（2,457 字节）：上次进程异常退出留下的崩溃日志，将在下次启动时合并归档至 itops.log。</div>
+        <div class="app-log-box" tabindex="0" data-app-logbox>${esc(appLogText())}</div>
+      </div></section>
+<section class="set-card full" id="set-about"><div class="set-head"><span class="set-num">06</span><div><h3>目录与关于</h3><p>每行路径支持鼠标拖选或点击单行全选。</p></div></div><div class="set-body"><div class="about-table">${[
+        ["版本","v0.1.0"],["数据目录","D:\\itops-data"],["数据库","D:\\itops-data\\itops.db"],["项目根","it-ops-tookits"],["Python 脚本目录","it-ops-tookits\\python"],["日志目录","D:\\itops-data\\logs"],["插件目录","D:\\itops-data\\plugins"]
+      ].map(r=>`<div class="about-row"><div>${r[0]}</div><div class="mono about-val" data-do="select-line">${esc(r[1])}</div></div>`).join("")}</div></div></section>
+          </div>
+  </div></div>`;
+}
+
+/* ================= 三架构对比总览 ================= */
+function wireHTML(type){
+  if(type==="a")return `<div class="wire" style="grid-template-columns:22px 56px 1fr 1fr;grid-template-rows:22px 1fr 32px"><div style="grid-row:1/4">轨</div><div style="grid-row:1/4">工具</div><div style="grid-column:3/5">顶部状态栏</div><div>Form</div><div>Table</div><div style="grid-column:3/5">Log Dock</div></div>`;
+  if(type==="b")return `<div class="wire" style="grid-template-columns:38px 58px 1fr 1fr;grid-template-rows:22px 1fr 32px"><div style="grid-row:1/4">导航</div><div style="grid-row:1/4">对象</div><div style="grid-column:3/5">详情头</div><div style="grid-row:2/4">Form</div><div>Table</div><div>Log</div></div>`;
+  return `<div class="wire" style="grid-template-columns:repeat(12,1fr);grid-template-rows:22px 18px 18px 1fr 28px"><div style="grid-column:1/13">全局门户 + 全工具带</div><div style="grid-column:1/13">工具与页签</div><div style="grid-column:1/13">动作甲板</div><div style="grid-column:1/6;grid-row:4/6">Form</div><div style="grid-column:6/13">Table</div><div style="grid-column:6/13">Log</div></div>`;
+}
+function renderOverview(){
+  return `<div class="blueprint-page"><div class="bp-inner">
+    <div class="bp-hero"><div class="bp-kicker">IT OPS TOOLKIT · UI ARCHITECTURE V2</div><h1>整体界面架构重设计 · 三套可落地方案</h1><p>这次不再为某一个页面换皮肤，而是重新定义全局导航、路由历史、配置档/批次集合、多视图组合、动作布局、运行任务与插件扩展方式。三套方案共用同一份从 Go 源码提取的 Descriptor Schema，保证功能零删减，并且同样适用于第三方插件。</p>
+      <div class="bp-badges"><span>✓ 8 个内置工具全部在列</span><span>✓ 79 个字段声明逐项核对</span><span>✓ 44 个表单按钮 + 2 个内联动作</span><span>✓ 25 个列表行动作位 + 8 个新建入口</span><span>✓ 设置 6 大模块完整</span><span>✓ 插件通用原语不被写死</span></div>
+    </div>
+    <div class="bp-arch-cards">${["a","b","c"].map(k=>{const m=SCHEMES[k];return `<div class="bp-card ${k==="a"?"rec":""}">${wireHTML(k)}<h3>方案 ${k.toUpperCase()} ·「${esc(m.name.split(" ")[0])}」<span style="font-size:12px;color:#3d5ea8;font-weight:600;margin-left:6px">${esc(m.sub)}</span></h3><div class="pos">${esc(m.desc)}</div>
+      <ul class="bp-list">${k==="a"?[
+        "<b>全局导航：</b>54px 功能图标轨 + 216px 全量分组工具栏，8 个内置工具同屏可见。","<b>列表/详情：</b>保留 list / detail 两态与返回入口，详情旁随时弹出完整对象列表。","<b>多视图：</b>Form 与 Table/Tree 左右停靠，Log 通栏底坞；无 Table 时 Log 右栏全高。","<b>动作布局：</b>FormSpec.Buttons 固定在表单底部动作栏，按 actionID 独立防重入。"
+      ]:k==="b"?[
+        "<b>全局导航：</b>206px 深海军蓝主侧栏，分组折叠、插件徽标和底部设置入口。","<b>列表/详情：</b>276px 持久对象栏与详情并列，可一键切回全宽列表；按对象缓存草稿。","<b>多视图：</b>右侧工作区左侧放 Form，右侧上方放 Table/Tree、下方放 Log，均同时可见。","<b>动作布局：</b>表单底部保留按钮；选中对象的 ProfileActions 固定在对象栏底部动作区。"
+      ]:[
+        "<b>全局导航：</b>无常驻左栏；顶部领域 Mega-Menu + 全工具横向快捷带，8 个工具一键直达。","<b>列表/详情：</b>顶部视图切换器切换列表/详情，也可弹出完整对象选择器。","<b>多视图：</b>12 栅格控制画布，Form 占 5 栅格，右侧 7 栅格上下排列结果与日志。","<b>动作布局：</b>FormSpec.Buttons 提升到页面「动作甲板」，窄屏利用 ui.Toolbar 自动溢出菜单。"
+      ].map(x=>`<li>${x}</li>`).join("")}</ul>
+      <div style="display:flex;gap:7px;margin-top:13px"><button class="btn primary" data-do="enter-scheme" data-scheme="${k}">进入方案 ${k.toUpperCase()} 工作台</button><button class="btn" data-do="enter-scheme-bp" data-scheme="${k}">架构蓝图</button></div></div>`}).join("")}</div>
+    <div class="bp-section"><div class="bp-sec-head"><h2>三套整体架构横向对比</h2><span>点击任一单元格下方按钮进入对应真实场景检验</span></div><div class="bp-body bp-table-wrap"><table class="bp-table"><thead><tr><th style="width:150px">架构维度</th><th>A · 矩阵多栏停靠</th><th>B · 经纬三栏主从</th><th>C · 云帆门户甲板</th></tr></thead><tbody>
+      ${[
+        ["核心心智模型","面向「正在运行的工作区」：类 IDE / NOC 控制台的多窗格并行。","面向「对象与配置管理」：导航 → 对象 → 详情稳定锚定。","面向「领域切换与宽屏编排」：去侧栏、强顶栏、模块化画布。"],
+        ["路由与历史","ui.Router 管理 tool/page/mode/detailID 路由栈，支持前进后退与 Ctrl+K。","同一 Router；对象选中映射 detail 路由，全宽列表为独立 list 路由，均可后退。","同一 Router；顶部 Mega-Menu、快捷带和命令面板统一调用 Router.Push。"],
+        ["Profiles 两态映射","保留现有 mode=list / detail 行为；列表态 = Profiles + 页内 Log；头部提供对象弹出层。","默认主从并列（不改后端接口）：mode=detail 显示对象栏，mode=list 显示全宽列表；原列表功能一个不少。","保留两态；动作甲板上方可弹出对象抽屉，切换详情时不销毁表单状态。"],
+        ["多 Form / 多 Table 扩展","所有同类型 ViewSpec 按 view.ID 分配唯一 Key 并顺序装入对应槽位，绝不只取第一个。","左槽装所有 Form，右上装所有 Table/Tree，右下装所有 Log；多视图纵向滚动保持完整。","Form 槽装入左侧栅格面板，Table/Tree 与 Log 分别装入右列上下堆叠容器，额外视图自动追加。"],
+        ["插件扩展契约","只依赖 Descriptor / Actions / Sink，插件工具直接落入相同布局算法。","对象栏数据来自 ProfilesSpec.Source，字段来自 FormSpec，插件无需改代码。","动作甲板直接读取 FormSpec.Buttons，插件动作自动获得顶部工具栏与窄屏溢出能力。"],
+        ["视觉基调","冷峻深石墨 #0D141D + 高亮工程蓝 #4B9BFF；深色终端与精细 hairline。","深海军蓝导航 #131E33 + 暖白内容面 #FFFFFF + 宝蓝 #2D5BE3；编号分区。","墨绿门户 #14352E + 建筑暖石 #F1EFE9 + 深翡翠 #0F6B5C；清爽留白与低饱和材质。"],
+        ["最适合的团队","以协议解析、联调、抓包排障为主的网络研发/运维工程师。","以配置档、批次、任务记录管理和模板维护为主的平台运维团队。","跨工具切换频繁、显示器宽屏化、偏好简洁视觉的管理与值班人员。"]
+      ].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join("")}
+    </tbody></table></div></div>
+    <div class="bp-section"><div class="bp-sec-head"><h2>不可妥协的架构铁律（本次重做的两条红线 + 工程底线）</h2><span>所有方案共同遵守</span></div><div class="bp-body"><div class="pseudo">1. ViewSpec 零遗漏：按当前 Page.Views 全量遍历并分类到 Form / Table+Tree / Log / Profiles 槽位；每个 ViewSpec 以 view.ID 作为稳定 Key。
+2. FormSpec 零删字段：Field 的 Section / Row / Width / Advanced / Visible / InlineActions 全部生效；条件隐藏是源码语义，隐藏值仍随动作提交，并提供「字段地图」解释。
+3. 动作零删减：FormSpec.Buttons 全部渲染（仅同一 actionID 运行时禁用防重入，其他按钮仍可并发）；InlineActions 留在对应字段下方；ProfileActions 与「详情」全部可达。
+4. 收纳不等于删除：仅源码原本声明的 Advanced 与 Help 默认折叠；普通 Section 全部展开。全宽列表、列表行所有按钮、模板 Presets/VarGroups/Samples/Help 均可直接到达。
+5. 状态与并发红线：Split 比例、展开态、滚动状态、按对象缓存的草稿均存于 App / toolState（R4）；后台 goroutine 只投递事件队列（R1）；Table 分页、Tree 懒展开、Log 2000 行截断（R9）。
+6. 插件同构：internal/ui 只 import internal/tool，绝不 import 具体 builtin 工具；新增全局任务中心只是跨工具聚合入口，不替代工具页内按钮与日志。</div></div></div>
+  </div></div>`;
+}
+
+/* ================= 单方案架构蓝图 ================= */
+function bigWireHTML(k){
+  if(k==="a")return `<div class="big-wire" style="grid-template-columns:68px 180px 1fr 1fr;grid-template-rows:34px 1fr 74px"><div style="grid-row:1/4">图标轨<br><span>54px</span></div><div style="grid-row:1/4">分组工具侧栏<br><span>ui.Sidebar · 8+ 工具全在</span></div><div style="grid-column:3/5">ui.Router 面包屑 + 页签 + Ctrl K + 任务中心</div><div>Form 槽（所有 FormSpec）<br><span>Field 元数据完整渲染 · 底部按钮栏</span></div><div>Result 槽（Table / Tree）<br><span>分页 / 筛选 / 懒加载</span></div><div style="grid-column:3/5">Log Dock（所有 LogSpec · ui.Split 高度可调）</div></div>`;
+  if(k==="b")return `<div class="big-wire" style="grid-template-columns:130px 175px 1fr 1fr;grid-template-rows:34px 1fr 74px"><div style="grid-row:1/4">工具导航<br><span>206px</span></div><div style="grid-row:1/4">对象集合栏<br><span>ProfilesSpec.Source</span><br><span>底部 ProfileActions</span></div><div style="grid-column:3/5">工具头 / MIB Page 页签 / 全宽列表切换</div><div style="grid-row:2/4">Form 槽<br><span>按对象草稿缓存</span><br><span>底部按钮栏</span></div><div>Table / Tree 槽</div><div>Log 槽</div></div>`;
+  return `<div class="big-wire" style="grid-template-columns:repeat(12,1fr);grid-template-rows:30px 25px 30px 30px 1fr 64px"><div style="grid-column:1/13">领域门户 Mega-Menu + 全工具横向快捷带（无常驻左栏）</div><div style="grid-column:1/13">工具标题 + MIB 三页签 + 详情/列表切换</div><div style="grid-column:1/13;grid-row:4">动作甲板（ui.Toolbar 渲染全部 Form.Buttons）</div><div style="grid-column:1/7;grid-row:5/7">Form 参数模块（5 栅格）<br><span>InlineActions / Presets / VarGroups 原位置保留</span></div><div style="grid-column:7/13;grid-row:5">Table / Tree（7 栅格上部）</div><div style="grid-column:7/13;grid-row:6">Log（7 栅格下部）</div></div>`;
+}
+function renderBlueprint(){
+  const k=S.scheme,m=SCHEMES[k];
+  return `<div class="blueprint-page"><div class="bp-inner">
+    <div class="bp-hero"><div class="bp-kicker">SCHEME ${k.toUpperCase()} · SPATIAL & STATE ARCHITECTURE</div><h1>${esc(m.name)} ·「${esc(m.sub)}」整体架构</h1><p>${esc(m.desc)} 本蓝图描述的不是某个页面的摆放，而是导航、路由、视图槽位、动作系统、持久状态、插件契约与窗口降级规则。</p></div>
+    <div class="bp-section"><div class="bp-sec-head"><h2>1. 全局空间骨架</h2><span>线框区域与实际工作台一一对应</span></div><div class="bp-body">${bigWireHTML(k)}</div></div>
+    <div class="bp-section"><div class="bp-sec-head"><h2>2. 页面路由、状态归属与列表/详情映射</h2><span>不破坏现有 toolState 与插件 SPI</span></div><div class="bp-body"><div class="pseudo">// 路由（ui.Router 提供 Back / Forward 历史栈；实际业务状态仍持久在 App / toolState）
+Route = { kind: "tool" | "settings" | "blueprint", toolID, pageID, mode: "list" | "detail", detailID }
+// 同步策略：Router 变化 → 主线程恢复对应 toolState.pageID / mode / detailID（不重建 ts.forms、ts.tables、ts.logs）
+// 状态持久化（规约 R4）：
+App.shellState = { activeSchemeLayout, collapsedGroups, splitRatios map[string]float32,
+                   globalTasksOpen, paletteOpen, lastToolByGroup }
+toolState.uiState = { sidebarCollapsed, objectFilter, selectedEntryID,
+                      entryDrafts map[string]map[string]*formState, // 按对象独立草稿，切换不丢输入
+                      viewLayouts map[string]SplitLayout }          // 以 toolID+pageID+slot 持久分栏比例
+
+// 统一多视图布局算法（三方案只替换 layoutPolicy，遍历逻辑完全一致）：
+renderPageViews(pg, ts, policy):
+  buckets = partitionAllViewsByKind(pg.Views) // 不取 first！同类型多个视图全部保留
+  if pg.HasProfiles && ts.mode == "list":
+      policy.renderList(pg.ProfilesViews /*全部*/, pg.LogViews /*全部*/) // 比原“只显示首个 Log”更完整
+  else:
+      policy.renderDetail(buckets.Forms, buckets.Results /*Table+Tree*/, buckets.Logs, buckets.ProfilesOverlay)
+  // 每个视图：ui.Column(c.Key(toolID+"/"+pageID+"/"+view.ID)) —— 唯一稳定 Key（R7）</div></div></div>
+    <div class="bp-section"><div class="bp-sec-head"><h2>3. MyGo v0.7.1 原生原语映射（已核对源码文档）</h2><span>不需要 WebView 套壳，也不依赖第三方桌面控件</span></div><div class="bp-body bp-table-wrap"><table class="bp-table"><thead><tr><th>架构层</th><th>采用原语 / API</th><th>职责与实现细节</th></tr></thead><tbody>${[
+      ["导航与历史","ui.Router · ui.Sidebar · ui.SidebarSection","工具分组可折叠、插件徽标、上下键选择；路由栈负责后退/前进，跨页动作 Action.PageID 继续按原逻辑切页。"],
+      ["可拖拽分栏","ui.Split · ui.SplitVerticalPercent","所有分栏比例以 *float32 指向 App / toolState 的持久字段，不每帧创建局部变量；双击分隔条复位默认比例。"],
+      ["顶部动作与溢出","ui.Toolbar · ui.MenuButton · Element.Menu","FormSpec.Buttons 统一装入工具栏；宽度不足时 MyGo Toolbar 自动把尾部控件收进溢出菜单，菜单项仍完整存在。A/B 表单底部动作栏在极窄时也用 Toolbar。"],
+      ["对象弹出层 / Mega-Menu","ui.PopoverBase · AttachTo","详情页中的配置档快速切换、方案 C 顶部领域 Mega-Menu 使用锚定 Popover，Esc / 点击外部关闭并把焦点还给触发按钮。"],
+      ["全局任务中心","ui.Popover 或右侧普通 Box 抽屉 + ui.List","读取各 toolState.running（当前源码 map[actionID]CancelFunc）按工具聚合展示；停止按钮调用对应 cancel。它不替代工具页内任何按钮、状态和日志。"],
+      ["字段与折叠","沿用 view_form.go 全部渲染分支 · ui.Collapsible","保持 text/int/bool/enum/textarea/password、Width/Row/Section、Advanced、Visible（AND）、InlineActions、Presets/VarGroups/Samples/Help 行为不变。"],
+      ["列表 / 表格 / 树 / 日志","ui.List · ui.TextInput · 现有 render* 渲染器","列表态复用 renderProfiles 全部逻辑；Table 保留 Source 分页、筛选、上一页/下一页和页码越界回退；Tree 保留懒加载与 OnSelect；Log 保持 2000 行截断和级别颜色。"],
+      ["弹窗与快捷键","ui.Modal · Window 快捷键","Ctrl+K 命令面板、报文预览、危险卸载确认使用 Modal（原生焦点圈定、Tab 循环、Esc 关闭）。注意 ui.Inspector 是 F12 开发者 DOM 检查器，不作为业务面板使用。"]
+    ].map(r=>`<tr><td><b>${esc(r[0])}</b></td><td><code>${esc(r[1])}</code></td><td>${esc(r[2])}</td></tr>`).join("")}</tbody></table></div></div>
+    <div class="bp-section"><div class="bp-sec-head"><h2>4. 窗口宽度自适应与落地改动边界</h2><span>正式落地前不修改生产 Go 代码</span></div><div class="bp-body bp-table-wrap"><table class="bp-table"><thead><tr><th>窗口宽度</th><th>布局策略（不隐藏任何功能）</th><th>键盘可达</th></tr></thead><tbody>
+      <tr><td><code>≥ 1440px</code></td><td>完整骨架与多栏并排；所有正常 Section 默认展开，高级区按源码默认折叠并显示数量角标。</td><td>Ctrl+K 全局跳转、Ctrl+L 对象列表、Ctrl+B 列表/详情切换</td></tr>
+      <tr><td><code>1180 – 1439px</code></td><td>收窄工具栏内边距，表单标签隐藏英文 key 副标，按钮自动收紧 padding；B 的对象栏宽度降至 240px。</td><td>同上；Tab 顺序严格遵循字段声明顺序</td></tr>
+      <tr><td><code>&lt; 1180px</code></td><td>A 上下文工具栏折叠为图标抽屉；B 的对象栏变为左侧 Popover 抽屉、全宽列表按钮常驻；C 动作甲板溢出菜单接管尾部按钮，画布分栏改为上下 Split。</td><td>所有折叠入口都有可见按钮与快捷键，绝不因窄屏删除动作</td></tr>
+    </tbody></table>
+    <div class="pseudo" style="margin-top:12px">// 建议新增/重构文件（均在 internal/ui 通用层，不动 builtin 业务逻辑）
+internal/ui/app.go            // 挂载外层壳、ui.Router 同步、全局任务/命令弹层状态
+internal/ui/workbench.go      // 新文件：三选一 layoutPolicy、Page 页签、动作栏与 Profiles 列表/详情映射
+internal/ui/dock_layout.go     // 新文件：把 renderSectionedFields / renderTable / renderTree / renderLog 包装进无重卡片边框的 Pane
+internal/ui/view_profiles.go   // 保留原 renderProfiles，新增紧凑对象行与选中对象动作条参数（功能共用同一 runProfileAction）
+internal/ui/settings.go        // 内容模块原样保留，外层增加锚点导航与设置页骨架适配
+internal/ui/theme.go           // 仅补充壳层 token（导航底色、终端底色、分隔线强度），继续支持跟随系统 / 浅色 / 深色</div>
+    </div></div>
+  </div></div>`;
+}
+
+/* ================= 零删减完整性核对页 ================= */
+function auditStats(){
+  let pages=0,views=0,fields=0,formBtns=0,inline=0,profileActions=0;
+  TOOL_SCHEMA.forEach(t=>t.pages.forEach(p=>{pages++;p.views.forEach(v=>{views++;if(v.form){fields+=v.form.fields.length;formBtns+=v.form.buttons.length}if(v.profiles)profileActions+=v.profiles.actions.length;v.form?.fields.forEach(f=>inline+=(f.inlineActions||[]).length)})}));
+  return {tools:TOOL_SCHEMA.length,pages,views,fields,formBtns,inline,profileActions,settings:6};
+}
+function renderAudit(){
+  const st=auditStats(),expected=st.tools===8&&st.pages===10&&st.views===32&&st.fields===79&&st.formBtns===44&&st.inline===2&&st.profileActions===25;
+  return `<div class="blueprint-page"><div class="bp-inner">
+    <div class="bp-hero"><div class="bp-kicker">SOURCE-VERIFIED FEATURE MANIFEST · GO AST EXTRACTION</div><h1>功能零删减 · 可逐项核对的源码清单</h1><p>下列数量与字段名均直接由 Go AST 从 internal/builtin 各工具的 Descriptor() 提取。字段与按钮在原型工作台中也由这份 JSON Schema 驱动，不存在“设计稿画简了”的情况。</p><div class="bp-badges"><span>${expected?"✓ 与 AST 硬核对结果完全一致":"! 数量需检查"}</span><span>另含动态插件工具组与 6 组设置模块</span></div></div>
+    <div class="stat-strip">${[[st.tools,"内置工具"],[st.pages,"工具内 Page"],[st.views,"ViewSpec 实例"],[st.fields,"字段声明"],[st.formBtns,"表单按钮"],[st.inline,"字段内联动作"],[st.profileActions,"列表行动作位"],[st.settings,"设置模块"]].map(x=>`<div class="stat-box"><b>${x[0]}</b><span>${x[1]}</span></div>`).join("")}</div>
+    <div class="bp-section"><div class="bp-sec-head"><h2>工具、页签与动作核对表（点击页签按钮直达真实页面）</h2><span>所有按钮标签按源码原文展示</span></div><div class="bp-body bp-table-wrap"><table class="bp-table"><thead><tr><th>工具（分组）</th><th>页签 / 视图</th><th>字段数</th><th>Form Buttons</th><th>InlineActions</th><th>Profiles 列表能力</th><th>表格列 / 树 / 日志</th></tr></thead><tbody>
+      ${TOOL_SCHEMA.map(t=>{const pgBtns=t.pages.map(p=>`<button class="btn sm ${curTool().id===t.id&&curPage().id===p.id?"primary":""}" data-do="open-tool-page" data-tool="${esc(t.id)}" data-page="${esc(p.id)}" style="margin-bottom:3px">${esc(p.title)}</button>`).join("<br>");return `<tr><td><b>${esc(t.name)}</b><br><code>${esc(t.id)}</code><br><span class="tag-mini">${esc(GROUPS[t.group].name)}</span></td><td>${pgBtns}<div style="margin-top:4px;color:#748199">${t.pages.map(p=>esc(p.title)+"("+p.views.length+"视图)").join("；")}</div></td>
+        <td>${t.pages.reduce((a,p)=>a+p.views.reduce((b,v)=>b+(v.form?v.form.fields.length:0),0),0)}</td>
+        <td>${t.pages.map(p=>{const fs=p.views.filter(v=>v.form);return fs.length?`<div style="margin-bottom:5px"><b>${esc(p.title)}：</b>${fs.flatMap(f=>f.form.buttons).map(b=>`<span class="tag-mini">${esc(b.label)}</span>`).join("")}</div>`:""}).join("")}</td>
+        <td>${t.pages.map(p=>p.views.flatMap(v=>(v.form?v.form.fields:[]).flatMap(f=>(f.inlineActions||[]).map(ia=>`<span class="tag-mini">${esc(f.label)} → ${esc(ia.label)}</span>`)))).join("")}</td>
+        <td>${t.pages.flatMap(p=>p.views.filter(v=>v.profiles).map(v=>`<div><b>NewLabel：</b><span class="tag-mini">${esc(v.profiles.newLabel)}</span></div><div>${v.profiles.actions.map(a=>`<span class="tag-mini">${esc(a.label)}${a.loadEntry?"*":""}</span>`).join("")}<span class="tag-mini">详情</span></div>`)).join("<hr style='border:0;border-top:1px dashed #dde3ed;margin:4px 0'>")}</td>
+        <td>${t.pages.map(p=>p.views.map(v=>v.table?`<div><b>表</b> ${esc(v.title)}：${v.table.columns.map(c=>esc(c.title)).join(" / ")}</div>`:v.tree?`<div><b>树</b> ${esc(v.tree.title||v.title)}（Selectable=${v.tree.selectable?"true":"false"}，懒加载）</div>`:v.kind==="log"?`<div><b>日志</b> ${esc(v.title)}</div>`:"").join("")).join("").replace(/<div><\/div>/g,"")}</td></tr>`}).join("")}
+    </tbody></table><div style="font-size:11px;color:#6e7c92;margin-top:8px">* LoadEntry=true：执行行内动作前先调用 ProfileLoader.LoadEntry 按该行 ID 载入参数并回填表单，与当前实现一致。</div></div></div>
+    <div class="bp-section"><div class="bp-sec-head"><h2>79 个字段声明逐项核对（含默认折叠的高级字段与条件显隐字段）</h2><span>每一个字段都可以进入对应工作台交互</span></div><div class="bp-body">${TOOL_SCHEMA.map(t=>{const fs=t.pages.flatMap(p=>p.views.filter(v=>v.form).map(v=>({page:p.title,fields:v.form.fields})));return `<div style="margin-bottom:14px;padding:12px 13px;border:1px solid #e3e9f2;border-radius:8px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="font-size:13px">${esc(t.name)}</b><span class="tag-mini">${fs.reduce((a,g)=>a+g.fields.length,0)} 个字段</span><span class="sp" style="flex:1"></span><button class="btn sm" data-do="open-tool" data-id="${esc(t.id)}">进入工具交互</button></div>${fs.map(g=>`<div style="margin-top:6px"><div style="font-size:10.5px;color:#6c7b91;margin-bottom:4px">页签：${esc(g.page)}</div><div>${g.fields.map(f=>`<span class="tag-mini" title="Key=${esc(f.key)} | Kind=${esc(f.kind)}${f.advanced?" | Advanced=true":""}">${esc(f.label)}${f.advanced?"〔高〕":""}</span>`).join("")}</div></div>`).join("")}</div>`}).join("")}</div></div>
+    <div class="bp-section"><div class="bp-sec-head"><h2>通用字段能力与设置中心核对</h2><span>任何方案都不得绕过通用渲染器写死工具页面</span></div><div class="bp-body bp-table-wrap"><table class="bp-table"><thead><tr><th>能力 / 模块</th><th>源码定义</th><th>三套方案中的落点</th></tr></thead><tbody>
+      ${[["Field.Kind","text / int / bool / enum / textarea / password","统一 fieldHTML 控件分支；password 使用掩码输入框；bool 使用 Switch。"],["Section / Row / Width","连续同名 Section 成组、连续同 Row 并排、Width>0 固定行宽","sectionGrid 内按连续 Row 聚合 flex 比例，Section 变化插入编号分隔标题。"],["Advanced / AdvancedTitle","源码 Advanced=true 字段统一进入底部折叠区","默认按源码折叠；表单顶部常驻「高级参数 N」快捷展开按钮并标明数量。"],["Visible","map[dep][]string 多依赖 AND；隐藏字段仍提交参数","严格按 Visible 计算显示；隐藏节点支持在「字段地图」一键切到满足条件的值。"],["InlineActions","在字段下方收集当前表单值启动 Action","固定在对应输入控件下方；「解析并填充」「预览报文」可直接点击。"],["Presets / VarGroups / Samples / Help","场景追加、变量 chip 点选、示例值替换预览、可折叠语法说明","全部渲染在 templates 字段内部，不搬到其他页签或隐藏菜单。"],["设置 1–2","Python 路径 + 保存 + 后台探测；ipmitool 路径 + 保存","设置中心 01 / 02 模块。"],["设置 3","插件源目录、安装并启用、刷新、列表状态、启用/禁用、卸载","设置中心 03 模块；启用状态实时改变工具导航插件分组。"],["设置 4–6","主题三档跟随系统/浅色/深色；运行日志与 crash 警告、自动复制；7 行路径与版本","设置中心 04 / 05 / 06 模块同页完整展示。"]].map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("")}
+    </tbody></table></div></div>
+  </div></div>`;
+}
+
+// ---- events ----
+/* ================= 弹层（任务中心、命令面板、预览、字段地图） ================= */
+function paletteAllItems(){
+  const arr=[];
+  TOOL_SCHEMA.forEach(t=>arr.push({label:t.name,sub:`工具 · ${GROUPS[t.group].name} · ${TOOL_DESC[t.id]||""}`,tool:t.id,kind:"tool"}));
+  PLUGIN_CATALOG.filter(p=>p.enabled&&PLUGIN_SCHEMAS[p.id]).forEach(p=>{const t=PLUGIN_SCHEMAS[p.id];arr.push({label:t.name,sub:"插件工具 · "+p.version,tool:t.id,kind:"plugin"})});
+  TOOL_SCHEMA.forEach(t=>t.pages.forEach(p=>arr.push({label:`${t.name} / ${p.title}`,sub:`页签 · ${p.views.length} 个 ViewSpec`,tool:t.id,page:p.id,kind:"page"})));
+  arr.push({label:"设置中心",sub:"Python · ipmitool · 插件 · 外观 · 软件日志 · 关于",scene:"settings",kind:"settings"});
+  [["Python 运行环境","set-python"],["插件管理","set-plugins"],["软件运行日志","set-logs"],["目录与关于","set-about"]].forEach(x=>arr.push({label:"设置 · "+x[0],sub:"设置模块直达",scene:"settings",anchor:x[1],kind:"settings"}));
+  TOOL_SCHEMA.forEach(t=>t.pages.forEach(p=>p.views.filter(v=>v.form).forEach(v=>v.form.buttons.forEach(b=>arr.push({label:`${b.label}`,sub:`动作定位 · ${t.name} / ${p.title} · ${b.actionId}`,tool:t.id,page:p.id,action:b.actionId,kind:"action"})))));
+  return arr;
+}
+function paletteResultsHTML(){
+  const q=S.cmdQuery.trim().toLowerCase();const list=paletteAllItems().filter(x=>!q||(x.label+" "+x.sub).toLowerCase().includes(q)).slice(0,32);
+  window.__paletteList=list;
+  return list.length?list.map((x,i)=>`<div class="palette-item" data-do="run-palette" data-idx="${i}">${icon(x.kind==="settings"?"settings":x.kind==="action"?"bolt":"box",15)}<b>${esc(x.label)}</b><span>${esc(x.sub)}</span></div>`).join(""):`<div style="padding:26px;text-align:center;color:var(--text-3)">未找到匹配项，试试输入工具名、字段相关动作或“导出”。</div>`;
+}
+function previewPackets(){
+  const t=curTool(),pg=curPage(t),d=draftFor(t,pg),fmt=d.format||"RFC 5424（推荐）";
+  const fac=parseInt(String(d.facility||"23").split(" ")[0],10),sev=parseInt(String(d.severity||"6").split(" ")[0],10),pri=(isNaN(fac)?23:fac)*8+(isNaN(sev)?6:sev);
+  const body=samplePreview(d.templates||"",{} )||"interface GE0/0/1 link down";
+  if(String(fmt).includes("Raw"))return [body,body.replace("down","up"),body+" [probe]"];
+  if(String(fmt).includes("3164")&&!String(fmt).includes("5424"))return [`<${pri}>Dec 24 09:45:01 ${d.hostname||"mock-router-01"} ${d.tag||"mockd"}[${d.pid3164||"4412"}]: ${body}`,` <${pri}>Dec 24 09:45:01 ${d.hostname||"mock-router-01"} ${d.tag||"mockd"}[${d.pid3164||"4412"}]: BGP neighbor 10.0.12.1 Established`.trim()];
+  if(String(fmt).includes("自定义")){const tpl=d.header_template||"<{pri}>1 {ts} {hostname} {app} {procid} {msgid} {sd} {body}";return [0,1].map(()=>tpl.replace("{pri}",pri).replace("{ts}","2026-12-24T09:45:01+08:00").replace("{hostname}",d.hostname||"mock-router-01").replace("{app}",d.tag||"mockd").replace("{procid}",d.procid||"-").replace("{msgid}",d.msgid||"-").replace("{sd}",d.sd||"-").replace("{body}",body))}
+  return [0,1,2].map(()=>`<${pri}>1 2026-12-24T09:45:01+08:00 ${d.hostname||"mock-router-01"} ${d.tag||"mockd"} ${d.procid||"-"} ${d.msgid||"-"} ${d.sd||"-"} ${body}`);
+}
+function fieldMapModalHTML(){
+  const t=curTool(),pg=curPage(t),d=draftFor(t,pg),forms=pg.views.filter(v=>v.kind==="form");
+  return `<div class="modal-backdrop"><div class="modal-panel" style="width:min(940px,95vw)"><div class="modal-head">${icon("layers",17)}<span>${esc(t.name)} · ${esc(pg.title)} · 字段完整元数据</span><span class="chip">${forms.reduce((a,f)=>a+f.form.fields.length,0)} 个字段声明</span><span class="sp"></span><button class="icon-btn" data-do="close-modal">${icon("close",16)}</button></div><div class="modal-body"><div style="font-size:11.5px;color:var(--text-3);margin-bottom:10px">「当前显示」与「条件隐藏」严格对应源码 Field.Visible 语义；条件隐藏字段仍会随动作提交当前值。点击右侧按钮可把依赖字段切到允许值以现场验证。</div><div class="bp-table-wrap"><table class="grid" style="font-size:11.5px"><thead><tr><th>字段 Label</th><th>Key / Kind</th><th>Section / Row / Width</th><th>折叠与条件</th><th>当前状态</th><th>操作</th></tr></thead><tbody>${forms.flatMap(fv=>fv.form.fields.map(f=>{const vis=fieldVisible(f,d),cond=Object.entries(f.visible||{}).map(([k,v])=>`${k} ∈ [${v.join(", ")}]`).join(" 且 ");return `<tr data-map-field="${esc(f.key)}"><td><b>${esc(f.label)}</b></td><td class="mono">${esc(f.key)}<br><span style="color:var(--text-3)">${esc(f.kind)}</span></td><td>${esc(f.section||"—")}${f.row?" / Row="+esc(f.row):""}${f.width?" / W="+f.width:""}</td><td>${f.advanced?`<span class="chip">Advanced</span>`:""} <span style="font-size:10.5px;color:var(--text-3)">${esc(cond)}</span></td><td><span class="pill ${vis?"success":"stopped"}"><i></i>${vis?"当前显示":"条件隐藏"}</span></td><td>${!vis&&cond?`<button class="btn sm primary" data-do="reveal-cond" data-key="${esc(f.key)}">切换依赖以显示</button>`:`<button class="btn sm" data-do="focus-field" data-key="${esc(f.key)}">定位控件</button>`}</td></tr>`})).join("")}</tbody></table></div></div><div class="modal-foot"><button class="btn" data-do="expand-all-adv">展开本页全部高级字段</button><button class="btn primary" data-do="close-modal">完成</button></div></div></div>`;
+}
+function renderModalLayer(){
+  const root=document.getElementById("modal-layer");if(!root)return;
+  if(!S.modal){root.innerHTML="";return}
+  const m=S.modal;let html="";
+  if(m.type==="cmd")html=`<div class="overlay-backdrop" data-do="backdrop-close"><div class="modal-panel palette-panel" data-stop-close><input id="cmd-input" class="palette-input" placeholder="输入工具名、页签或动作…（↑↓ 或回车直达，Esc 关闭）" value="${esc(S.cmdQuery)}" data-input="cmd-q" autocomplete="off"><div class="palette-list" id="palette-results">${paletteResultsHTML()}</div><div class="modal-foot" style="justify-content:space-between;font-size:11px;color:var(--text-3)"><span>共收录全部工具、10 个页签、设置模块与动作定位</span><span class="kbd">Esc</span></div></div></div>`;
+  else if(m.type==="preview")html=`<div class="overlay-backdrop" data-do="backdrop-close"><div class="modal-panel" data-stop-close><div class="modal-head">${icon("send",17)}<span>预览报文（InlineAction: 预览报文）</span><span class="chip">${esc(curTool().name)}</span><span class="sp"></span><button class="icon-btn" data-do="close-modal">${icon("close",16)}</button></div><div class="modal-body"><div class="f-hint" style="margin-bottom:8px">按当前报文格式、Facility / Severity 与消息模板生成示例（模拟预览，不连接真实网络）：</div><div class="code-block">${previewPackets().map(esc).join("\n\n")}</div></div><div class="modal-foot"><button class="btn" data-do="copy-preview">复制报文</button><button class="btn primary" data-do="close-modal">关闭</button></div></div></div>`;
+  else if(m.type==="fieldmap")html=fieldMapModalHTML();
+  else if(m.type==="profiles"){const t=curTool(),pg=curPage(t),ps=profilesSpec(pg);html=`<div class="overlay-backdrop" data-do="backdrop-close"><div class="modal-panel" style="width:min(980px,95vw)" data-stop-close><div class="modal-head">${icon("box",17)}<span>${esc(t.name)} · ${esc(ps.title||"配置档列表")}（完整列表态）</span><span class="chip">Profiles 原语</span><span class="sp"></span><button class="icon-btn" data-do="close-modal">${icon("close",16)}</button></div><div class="modal-body" style="padding:0;height:480px">${renderProfilesView(t,pg.views.find(v=>v.kind==="profiles"),false)}</div></div></div>`}
+  else if(m.type==="uninstall"){const p=PLUGIN_CATALOG.find(x=>x.id===m.id);html=`<div class="overlay-backdrop" data-do="backdrop-close"><div class="modal-panel" style="width:440px" data-stop-close><div class="modal-head">确认卸载插件</div><div class="modal-body" style="font-size:12.5px;line-height:1.65;color:var(--text-2)">将停止并卸载 <b>${esc(p?p.name:m.id)}</b>，从其插件目录移除文件（原型仅模拟，不删除本地文件）。是否继续？</div><div class="modal-foot"><button class="btn" data-do="close-modal">取消</button><button class="btn danger" data-do="confirm-uninstall" data-id="${esc(m.id)}">确认卸载</button></div></div></div>`}
+  root.innerHTML=html;
+  if(m.type==="cmd")requestAnimationFrame(()=>{const el=document.getElementById("cmd-input");if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}});
+}
+function renderDrawerLayer(){
+  const root=document.getElementById("drawer-layer");if(!root)return;
+  if(!S.tasksOpen){root.innerHTML="";return}
+  const runs=Object.entries(S.running).map(([k,r])=>`<div class="task-item"><h4><span>${esc(r.toolName)} · ${esc(r.label)}</span><span class="pill running"><i></i>运行中</span></h4><p class="mono">${esc(r.pageTitle)} · actionID=${esc(r.actionId)} · 主线程仅接收队列事件</p><div class="task-progress"><i data-task-bar="${esc(k)}" style="width:${Math.round(r.pct||5)}%"></i></div><div style="display:flex;gap:6px;justify-content:flex-end"><button class="btn sm" data-do="jump-task" data-tool="${esc(r.toolId)}" data-page="${esc(r.pageID)}">定位工具</button><button class="btn sm danger" data-do="stop-task" data-key="${esc(k)}">停止 / 取消</button></div></div>`).join("");
+  root.innerHTML=`<div style="position:fixed;inset:0;right:370px;z-index:205;background:rgba(0,0,0,.12)" data-do="close-tasks"></div><aside class="task-drawer"><div class="pane-head">${icon("task",16)}<span class="pane-title" style="font-size:13px">全局运行任务中心</span><span class="chip">${Object.keys(S.running).length} 运行中</span><span class="sp"></span><button class="icon-btn" data-do="close-tasks">${icon("close",16)}</button></div><div class="task-list"><div class="f-hint" style="margin:0 0 10px;line-height:1.5">新增的全局聚合层：汇总各 toolState.running，方便跨工具查看和停止。工具页内原有按钮、取消入口与日志全部保留。</div>${runs||`<div style="padding:20px;text-align:center;color:var(--text-3);border:1px dashed var(--line-strong);border-radius:8px">当前没有运行中的后台动作<br><span style="font-size:11px">在工具表单点击「开始解析」「启动监听」等按钮即可观察</span></div>`}<div style="font-size:11px;font-weight:700;color:var(--text-3);margin:14px 0 8px">最近完成</div>${S.taskDone.slice(0,5).map(t=>`<div class="task-item"><h4><span>${esc(t.title)}</span><span class="pill ${esc(t.status)}"><i></i>${t.status==="success"?"已完成":"已停止"}</span></h4><p>${esc(t.detail)}</p></div>`).join("")}</div></aside>`;
+}
+function renderMegaLayer(){
+  const root=document.getElementById("mega-layer");if(!root)return;
+  if(!S.mega){root.innerHTML="";return}
+  const g=S.mega,tools=allTools().filter(t=>t.group===g),left=g==="parse"?"165px":g==="mock"?"275px":"388px";
+  root.innerHTML=`<div class="c-mega" style="left:${left}"><div style="display:flex;align-items:center;gap:8px"><b style="font-size:13.5px">${GROUPS[g]?GROUPS[g].name:"插件工具"}</b><span class="chip">${tools.length} 个工具</span><span class="sp"></span><span style="font-size:11px;color:var(--text-3)">点击任意工具直接跳转 · Esc 关闭</span></div><div class="mega-grid">${tools.length?tools.map(t=>`<div class="mega-item" data-do="switch-tool" data-id="${esc(t.id)}"><div class="tool-ico">${toolIcon(t)}</div><div><b>${esc(t.name)}</b><p>${esc(TOOL_DESC[t.id]||t.name)}</p><div style="margin-top:5px">${t.pages.map(p=>`<span class="tag-mini">${esc(p.title)}</span>`).join("")}</div></div></div>`).join(""):`<div style="grid-column:1/-1;padding:18px;color:var(--text-3);font-size:12px">当前没有已启用的插件工具。<button class="btn sm primary" style="margin-left:10px" data-do="open-plugin-settings">前往插件管理安装并启用</button></div>`}</div></div>`;
+}
+let toastTimer=null;
+function showToast(msg,kind="ok"){
+  S.toast=msg;clearTimeout(toastTimer);const el=document.getElementById("toast-layer");if(el)el.innerHTML=`<div class="toast ${kind}">${icon(kind==="ok"?"check":"info",14)}<span>${esc(msg)}</span></div>`;
+  toastTimer=setTimeout(()=>{const x=document.getElementById("toast-layer");if(x)x.innerHTML=""},3200);
+}
+
+/* ================= 动作与状态操作 ================= */
+function pushNavHistory(){
+  const item={tool:S.toolId,page:S.pageByTool[S.toolId],mode:S.modeByTool[S.toolId],scene:S.scene};const last=S.hist[S.histIdx];
+  if(last&&last.tool===item.tool&&last.page===item.page&&last.mode===item.mode&&last.scene===item.scene)return;
+  S.hist=S.hist.slice(0,S.histIdx+1);S.hist.push(item);S.histIdx=S.hist.length-1;
+}
+function restoreNav(item){if(!item)return;S.toolId=item.tool;S.pageByTool[item.tool]=item.page;S.modeByTool[item.tool]=item.mode;S.scene=item.scene;renderApp();syncHash()}
+function syncHash(){
+  try{const p=new URLSearchParams({scheme:S.scheme,scene:S.scene,tool:S.toolId,mode:S.modeByTool[S.toolId]||"detail",page:S.pageByTool[S.toolId]||""});history.replaceState(null,"",location.pathname+location.search+"#"+p.toString())}catch(e){}
+}
+function selectTool(id,pageId,mode){
+  const t=allTools().find(x=>x.id===id);if(!t)return;S.toolId=id;
+  if(pageId&&t.pages.some(p=>p.id===pageId))S.pageByTool[id]=pageId;else if(!t.pages.some(p=>p.id===S.pageByTool[id]))S.pageByTool[id]=t.pages[0].id;
+  if(mode)S.modeByTool[id]=mode;else if(!S.modeByTool[id])S.modeByTool[id]="detail";
+  S.scene="workbench";S.mega=null;pushNavHistory();renderApp();syncHash();
+}
+function appendToolLog(t,pageId,actionLabel){
+  const pg=t.pages.find(p=>p.id===pageId)||t.pages[0];const logs=pg.views.filter(v=>v.kind==="log");if(!logs.length)return;
+  if(!S.logLines)S.logLines={};
+  const now=new Date().toTimeString().slice(0,8);
+  logs.forEach(v=>{if(!S.logLines[v.id])S.logLines[v.id]=genericLogs(v);const arr=S.logLines[v.id];arr.push(["info",`${now} [ui-action] 触发「${actionLabel}」· 参数已从当前表单收集`],["ok",`${now} [sink] Status 更新完成 · 事件已进入主线程队列（模拟回执）`]);if(arr.length>2000)S.logLines[v.id]=arr.slice(-2000);
+    document.querySelectorAll(`[data-log-lines="${v.id}"]`).forEach(box=>{box.innerHTML=S.logLines[v.id].map(l=>`<div class="log-line ${esc(l[0])}">${esc(l[1])}</div>`).join("");box.parentElement.querySelectorAll(".pane-sub").forEach(s=>s.textContent=S.logLines[v.id].length+" 行")})
+  });
+}
+function refreshRunWidgets(tid){
+  const t=allTools().find(x=>x.id===tid);if(!t)return;
+  document.querySelectorAll(`[data-run-status="${tid}"]`).forEach(el=>el.innerHTML=statusInlineHTML(t));
+  document.querySelectorAll(`[data-form-btn]`).forEach(b=>{b.disabled=!!S.running[tid+":"+b.dataset.formBtn]});
+  Object.entries(S.running).forEach(([k,r])=>document.querySelectorAll(`[data-task-bar="${k}"]`).forEach(b=>b.style.width=Math.round(r.pct)+"%"));
+  const topBtns=document.querySelectorAll('[data-do="toggle-tasks"]');topBtns.forEach(b=>{if(b.classList.contains("top-pill"))b.innerHTML=`${icon("task",14)}<span>${Object.keys(S.running).length?`${Object.keys(S.running).length} 个任务运行中`:"运行任务中心"}</span>`});
+}
+function runSimulatedAction(actionId,label,opts={}){
+  const t=curTool();let targetPage=t.actionPage&&t.actionPage[actionId]?t.actionPage[actionId]:S.pageByTool[t.id];
+  if(!t.pages.some(p=>p.id===targetPage))targetPage=S.pageByTool[t.id];
+  // 停止类动作：取消同工具正在运行的任务
+  if(actionId==="stop"||actionId==="cancel"||actionId==="stop_ping"){
+    const keys=Object.keys(S.running).filter(k=>S.running[k].toolId===t.id);keys.forEach(k=>{clearInterval(S.running[k].timer);delete S.running[k]});
+    if(keys.length){S.taskDone.unshift({title:`${t.name} · 手动停止`,detail:`停止了 ${keys.length} 个正在运行的动作`,status:"stopped",time:"刚刚"})}
+  }
+  const pageChanged=targetPage!==S.pageByTool[t.id];
+  if(pageChanged){S.pageByTool[t.id]=targetPage;S.modeByTool[t.id]="list";S.detailByTool[t.id]="";pushNavHistory();renderApp();syncHash()}
+  // 特殊原型动作：现场报文解析并填充
+  if(actionId==="import_sample"){
+    const d=draftFor(t);if(!d.sample_raw||!String(d.sample_raw).trim())d.sample_raw="<134>1 2026-12-24T09:45:01+08:00 edge-router-07 bgpd 3210 4 [bgp@1 peer=\"10.0.12.1\"] BGP neighbor 10.0.12.1 changed from Established to Idle";
+    if(d.hostname)d.hostname="edge-router-07";if(d.tag)d.tag="bgpd";if(d.procid)d.procid="3210";
+    renderApp();if(opts.keepModal!=="1")S.modal=null;renderModalLayer();showToast("已解析 RFC 5424 报文并回填主机、TAG、PROCID 与消息内容（未自动发送）");
+  }
+  if(actionId==="preview"){S.modal={type:"preview"};renderModalLayer()}
+  const key=t.id+":"+actionId;if(S.running[key]){showToast("该操作正在运行中（同一 actionID 防重入）","warn");return}
+  const actLabel=label||(t.actionLabels&&t.actionLabels[actionId])||actionId;
+  const isLong=!!(t.actionLong&&t.actionLong[actionId]);
+  const isService=actionId==="start"&&t.group==="mock";
+  const r={toolId:t.id,toolName:t.name,actionId,label:actLabel,pageID:targetPage,pageTitle:(t.pages.find(p=>p.id===targetPage)||t.pages[0]).title,pct:4,persistent:isService,start:Date.now()};
+  S.running[key]=r;appendToolLog(t,targetPage,actLabel);
+  const duration=isService?Infinity:(isLong?6500:1450);
+  r.timer=setInterval(()=>{
+    const el=S.running[key];if(!el){clearInterval(r.timer);return}
+    el.pct=el.persistent?(55+Math.sin(Date.now()/700)*35):Math.min(100,el.pct+(100-el.pct)*0.22);
+    refreshRunWidgets(t.id);
+    if(!el.persistent&&Date.now()-el.start>=duration){clearInterval(el.timer);delete S.running[key];S.taskDone.unshift({title:`${t.name} · ${actLabel}`,detail:`${r.pageTitle} · 后台动作完成并返回 KindDone（模拟）`,status:"success",time:"刚刚"});appendToolLog(t,targetPage,actLabel+" 完成");refreshRunWidgets(t.id);showToast(`${actLabel} 已完成（原型模拟回执）`);if(S.tasksOpen)renderDrawerLayer()}
+  },260);
+  refreshRunWidgets(t.id);if(S.tasksOpen)renderDrawerLayer();
+  if(!actionId.startsWith("stop")&&actionId!=="cancel"&&actionId!=="preview"&&actionId!=="import_sample")showToast(`已启动「${actLabel}」· ${isService?"服务持续运行，可在任务中心或原「停止」按钮停止":"后台执行中"}`);
+}
+
+/* ================= 事件委托（单次绑定，R1/R4 友好） ================= */
+document.addEventListener("click",e=>{
+  const el=e.target.closest("[data-do]");if(!el)return;
+  const doName=el.dataset.do;
+  if(doName==="backdrop-close"){if(e.target===el){S.modal=null;renderModalLayer()}return}
+  const t=curTool(),pg=curPage(t);
+  switch(doName){
+    case "toggle-bool":{const key=el.dataset.key,d=draftFor(t,pg);d[key]=!(d[key]===true||d[key]==="true");renderApp();break}
+    case "pick-scheme":{S.scheme=el.dataset.scheme;if(S.scene==="overview")S.scene="workbench";renderApp();syncHash();break}
+    case "enter-scheme":{S.scheme=el.dataset.scheme;S.scene="workbench";renderApp();syncHash();break}
+    case "enter-scheme-bp":{S.scheme=el.dataset.scheme;S.scene="blueprint";renderApp();syncHash();break}
+    case "lab-scene":{const v=el.dataset.v;if(v==="overview"){S.scene="overview"}else if(v==="workbench"){S.scene="workbench";setMode(t,"detail")}else if(v==="list"){S.scene="workbench";if(hasProfiles(pg))setMode(t,"list");else{selectTool("syslog-send",null,"list");return}}else if(v==="results"){selectTool("syslog-parse",null,"detail");return}else if(v==="tree"){selectTool("mib-parse","tree","detail");return}else S.scene=v;renderApp();syncHash();break}
+    case "open-scene":{S.scene=el.dataset.scene;S.mega=null;pushNavHistory();renderApp();syncHash();break}
+    case "back-workbench":{S.scene="workbench";pushNavHistory();renderApp();syncHash();break}
+    case "switch-tool":{selectTool(el.dataset.id,null,null);break}
+    case "open-tool":{selectTool(el.dataset.id,null,"detail");break}
+    case "open-tool-page":{selectTool(el.dataset.tool,el.dataset.page,"detail");break}
+    case "switch-page":{S.pageByTool[t.id]=el.dataset.page;S.modeByTool[t.id]="detail";pushNavHistory();renderApp();syncHash();break}
+    case "set-mode":{setMode(t,el.dataset.mode);if(el.dataset.mode==="list")S.detailByTool[t.id]=S.detailByTool[t.id]||"";pushNavHistory();renderApp();syncHash();break}
+    case "toggle-adv":{const key=el.dataset.key;S.advOpen[key]=!S.advOpen[key];renderApp();if(S.advOpen[key]&&el.dataset.view){requestAnimationFrame(()=>{const b=document.querySelector(`[data-adv-box="${key}"]`);if(b)b.scrollIntoView({block:"nearest"})})}break}
+    case "open-fieldmap":{S.modal={type:"fieldmap"};renderModalLayer();break}
+    case "open-profiles-modal":{S.modal={type:"profiles"};renderModalLayer();break}
+    case "open-detail":{const id=el.dataset.entry;S.detailByTool[t.id]=id;S.selectedByTool[t.id]=id;S.modeByTool[t.id]="detail";S.modal=null;renderModalLayer();pushNavHistory();renderApp();syncHash();break}
+    case "select-obj":{const id=el.dataset.entry;S.detailByTool[t.id]=id;S.selectedByTool[t.id]=id;S.modeByTool[t.id]="detail";renderApp();syncHash();break}
+    case "new-detail":{delete S.drafts[t.id+"::obj:__new__"];S.detailByTool[t.id]="";S.selectedByTool[t.id]="";S.modeByTool[t.id]="detail";S.modal=null;renderModalLayer();pushNavHistory();renderApp();syncHash();break}
+    case "run-form":{runSimulatedAction(el.dataset.id,el.dataset.label);break}
+    case "run-inline":{runSimulatedAction(el.dataset.id,el.dataset.label);break}
+    case "run-profile-action":{const entryId=el.dataset.entry;if(el.dataset.load==="1"){const ed=SAMPLE_PROFILES[t.id]?.find(x=>x.id===entryId);if(ed){const d=draftFor(t);d.__loadedFrom=entryId}}runSimulatedAction(el.dataset.id,el.dataset.label);break}
+    case "obj-status":{S.listStatusFilter[t.id]=el.dataset.s;renderApp();break}
+    case "reset-prof-filter":{S.listFilter[t.id]="";renderApp();break}
+    case "append-token":{const key=el.dataset.key,tok=el.dataset.token,d=draftFor(t,pg);d[key]=(d[key]&&String(d[key]).trim()?String(d[key])+" ":"")+tok;renderApp();break}
+    case "tbl-page":{const vid=el.dataset.view,delta=+el.dataset.delta;S.tablePage[vid]=Math.max(1,Math.min(26,(S.tablePage[vid]||1)+delta));renderApp();break}
+    case "refresh-table":{renderApp();showToast("已重新从数据源加载当前页（Source 分页驱动）");break}
+    case "tree-toggle":{const id=el.dataset.id;if(el.dataset.e==="1"){S.treeExpand[id]=!S.treeExpand[id];renderApp()}break}
+    case "tree-select":{const id=el.dataset.id;S.treeSel=id;if(el.dataset.has==="1")S.treeExpand[id]=!S.treeExpand[id];renderApp();break}
+    case "copy-log":{const lines=Array.from(document.querySelectorAll(".log-line")).map(x=>x.textContent).join("\n");copyText(lines);showToast("已复制当前可见日志");break}
+    case "clear-log":{const vid=el.dataset.view;S.logLines=S.logLines||{};S.logLines[vid]=[];renderApp();showToast("已清空当前日志视图的显示缓冲");break}
+    case "toggle-tasks":{S.tasksOpen=!S.tasksOpen;renderDrawerLayer();break}
+    case "close-tasks":{S.tasksOpen=false;renderDrawerLayer();break}
+    case "stop-task":{const key=el.dataset.key,r=S.running[key];if(r){clearInterval(r.timer);S.taskDone.unshift({title:`${r.toolName} · ${r.label}`,detail:"通过全局任务中心调用 cancel()",status:"stopped",time:"刚刚"});delete S.running[key];renderDrawerLayer();refreshRunWidgets(r.toolId);showToast("已发送取消信号并释放该 actionID 的运行锁")}break}
+    case "jump-task":{S.tasksOpen=false;renderDrawerLayer();selectTool(el.dataset.tool,el.dataset.page,null);break}
+    case "open-cmd":{S.modal={type:"cmd"};S.cmdQuery="";renderModalLayer();break}
+    case "close-modal":{S.modal=null;renderModalLayer();break}
+    case "run-palette":{
+      const it=(window.__paletteList||[])[+el.dataset.idx];
+      if(!it)break;
+      S.modal=null;renderModalLayer();
+      if(it.scene){
+        S.scene=it.scene;renderApp();
+        if(it.anchor)setTimeout(()=>document.getElementById(it.anchor)?.scrollIntoView({behavior:"smooth",block:"start"}),40);
+      }else{
+        selectTool(it.tool,it.page||null,it.page?null:S.modeByTool[it.tool]);
+        if(it.action)setTimeout(()=>{document.querySelector(`[data-form-btn="${it.action}"]`)?.scrollIntoView({block:"center"});showToast(`已定位到动作按钮：${it.label}`)},60);
+      }
+      break;
+    }
+    case "reveal-cond":{const key=el.dataset.key;const fv=pg.views.filter(v=>v.form).flatMap(v=>v.form.fields).find(f=>f.key===key);const d=draftFor(t,pg);if(fv){Object.entries(fv.visible||{}).forEach(([dep,allowed])=>{d[dep]=allowed[0]});renderApp();renderModalLayer();showToast(`已将依赖字段调整为允许值，「${fv.label}」现在可见`)}break}
+    case "focus-field":{
+      const targetKey=el.dataset.key;S.modal=null;renderModalLayer();
+      setTimeout(()=>{
+        const t0=curTool(),pg0=curPage(t0);
+        pg0.views.filter(v=>v.form).forEach(v=>{if(v.form.fields.some(f=>f.key===targetKey&&f.advanced))S.advOpen[v.id]=true});
+        renderApp();
+        setTimeout(()=>{const f2=document.querySelector(`[data-field-key="${CSS.escape(targetKey)}"]`);if(f2){f2.scrollIntoView({block:"center",behavior:"smooth"});const inp=f2.querySelector("input,textarea,select");if(inp)inp.focus()}},60);
+      },40);
+      break;
+    }
+    case "expand-all-adv":{pg.views.filter(v=>v.form).forEach(v=>S.advOpen[v.id]=true);renderApp();renderModalLayer();showToast("已展开本页全部高级字段");break}
+    case "copy-preview":{copyText(previewPackets().join("\n"));showToast("预览报文已复制到剪贴板");break}
+    case "toggle-mega":{const g=el.dataset.g;S.mega=S.mega===g?null:g;renderApp();renderMegaLayer();break}
+    case "quick-theme":{const next=S.theme[S.scheme]==="dark"?"light":"dark";S.theme[S.scheme]=next;S.themePref=next==="dark"?"深色":"浅色";renderApp();break}
+    case "history-back":{if(S.histIdx>0){S.histIdx--;restoreNav(S.hist[S.histIdx])}else showToast("已在最早浏览位置","warn");break}
+    case "history-fwd":{if(S.histIdx<S.hist.length-1){S.histIdx++;restoreNav(S.hist[S.histIdx])}else showToast("已在最新浏览位置","warn");break}
+    case "scroll-set":{const root=document.querySelector("[data-settings-scroll]");const target=document.getElementById(el.dataset.target);if(root&&target)root.scrollTo({top:target.offsetTop-root.querySelector(".settings-inner").offsetTop-8,behavior:"smooth"});break}
+    case "py-save":{S.settings.pyState=S.settings.py.trim()?`已保存手动路径：${S.settings.py}`:"已保存：留空自动探测";renderApp();showToast("Python 解释器路径已保存");break}
+    case "py-probe":{S.settings.probing=true;renderApp();setTimeout(()=>{S.settings.probing=false;S.settings.pyState="探测成功：Python 3.12.8 (64-bit) · "+(S.settings.py||".venv\\Scripts\\python.exe");renderApp();showToast("Python 探测完成：Python 3.12.8 可用")},850);break}
+    case "ipmi-save":{S.settings.ipmiState=S.settings.ipmi.trim()?`已保存：${S.settings.ipmi}`:"已保存：从 PATH 查找";renderApp();showToast("ipmitool 路径已保存");break}
+    case "plugin-install":{let p=PLUGIN_CATALOG.find(x=>x.id==="port-audit");if(!p){p={id:"port-audit",name:"端口连通性巡检",version:"0.1.6",enabled:true,status:"running",desc:"新安装插件"};PLUGIN_CATALOG.push(p)}p.enabled=true;p.status="running";if(PLUGIN_SCHEMAS[p.id]){S.pageByTool[p.id]=PLUGIN_SCHEMAS[p.id].pages[0].id;S.modeByTool[p.id]="detail"}renderApp();showToast("插件已安装并启用，已加入左侧「插件工具」分组");break}
+    case "plugin-refresh":{renderApp();showToast("已重新扫描插件源目录并同步进程状态");break}
+    case "plugin-toggle":{const p=PLUGIN_CATALOG.find(x=>x.id===el.dataset.id);if(p){p.enabled=!p.enabled;p.status=p.enabled?"running":"idle";if(!p.enabled&&S.toolId===p.id){S.toolId="syslog-send";S.scene="settings"}renderApp();showToast(p.enabled?`已启用 ${p.name}，工具入口已恢复`:`已禁用 ${p.name}，工具入口已停用`)}break}
+    case "plugin-uninstall":{S.modal={type:"uninstall",id:el.dataset.id};renderModalLayer();break}
+    case "confirm-uninstall":{const idx=PLUGIN_CATALOG.findIndex(x=>x.id===el.dataset.id);if(idx>=0){const p=PLUGIN_CATALOG[idx];p.enabled=false;p.status="idle";if(S.toolId===p.id)S.toolId="syslog-send"}S.modal=null;renderModalLayer();renderApp();showToast("已模拟卸载插件（未改动磁盘文件）");break}
+    case "theme-pref":{S.themePref=el.dataset.v;if(S.themePref!=="跟随系统")S.theme[S.scheme]=S.themePref==="深色"?"dark":"light";else S.theme[S.scheme]={a:"dark",b:"light",c:"light"}[S.scheme];renderApp();break}
+    case "log-open":{showToast("已在文件资源管理器中打开日志目录（原型模拟）");break}
+    case "log-refresh":{const box=document.querySelector("[data-app-logbox]");if(box)box.textContent=appLogText();showToast("已刷新 itops.log 末尾最多 200 行");break}
+    case "select-line":{const range=document.createRange();range.selectNodeContents(el);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);break}
+    case "clean-toggle":{const u=new URL(location.href);u.searchParams.set("clean","1");location.href=u.toString();break}
+  }
+  // 非 Mega 内部点击且不是 mega 开关时收起 Mega
+  if(S.mega&&!e.target.closest(".c-mega")&&!e.target.closest('[data-do="toggle-mega"]')){S.mega=null;renderMegaLayer()}
+});
+
+document.addEventListener("input",e=>{
+  const el=e.target,kind=el.dataset.input;if(!kind)return;
+  const t=curTool(),pg=curPage(t);
+  if(kind==="field"){const d=draftFor(t,pg);d[el.dataset.key]=el.value;const f=pg.views.filter(v=>v.form).flatMap(v=>v.form.fields).find(x=>x.key===el.dataset.key);if(f&&f.samples){const pv=document.querySelector(`[data-preview-for="${CSS.escape(el.dataset.key)}"]`);if(pv)pv.textContent=samplePreview(el.value,f.samples)||"填写消息后，这里会显示变量替换后的效果。"}}
+  else if(kind==="prof-filter"){S.listFilter[t.id]=el.value;document.querySelectorAll("[data-prof-items]").forEach(box=>{box.innerHTML=profileItemsHTML(t,box.classList.contains("obj-list")?"compact":"full")})}
+  else if(kind==="tbl-filter"){const vid=el.dataset.view;S.tableFilter[vid]=el.value;S.tablePage[vid]=1;document.querySelectorAll(`[data-tbl-body="${vid}"]`).forEach(tb=>{const v=pg.views.find(x=>x.id===vid);if(v)tb.innerHTML=renderTableBody(v)})}
+  else if(kind==="cmd-q"){S.cmdQuery=el.value;const r=document.getElementById("palette-results");if(r)r.innerHTML=paletteResultsHTML()}
+  else if(kind==="setting-py")S.settings.py=el.value;
+  else if(kind==="setting-ipmi")S.settings.ipmi=el.value;
+  else if(kind==="setting-plugdir")S.settings.pluginDir=el.value;
+  else if(kind==="tool-filter"){const q=el.value.trim().toLowerCase();document.querySelectorAll("[data-tool-nav] .tool-item").forEach(n=>{const tt=allTools().find(x=>x.id===n.dataset.toolId);n.style.display=!q||(tt.name.toLowerCase().includes(q)||tt.id.toLowerCase().includes(q))?"":"none"})}
+});
+document.addEventListener("change",e=>{
+  const el=e.target,t=curTool(),pg=curPage(t);
+  if(el.dataset.change==="field"){const d=draftFor(t,pg),key=el.dataset.key;d[key]=el.value;renderApp();requestAnimationFrame(()=>{document.querySelector(`select[data-key="${CSS.escape(key)}"]`)?.focus({preventScroll:true})})}
+  else if(el.dataset.change==="preset"){const f=pg.views.filter(v=>v.form).flatMap(v=>v.form.fields).find(x=>x.key===el.dataset.key);const idx=+el.value;if(f&&f.presets[idx]){const d=draftFor(t,pg),add=f.presets[idx].value;const cur=String(d[f.key]||"").trim();d[f.key]=cur?(cur.endsWith("\n")?cur:cur+"\n")+add:add;renderApp();showToast(`已追加场景模板：${f.presets[idx].label}`)}}
+});
+document.addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();S.modal={type:"cmd"};S.cmdQuery="";renderModalLayer();return}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="l"&&S.scene==="workbench"&&hasProfiles(curPage())){e.preventDefault();S.modal={type:"profiles"};renderModalLayer();return}
+  if(e.key==="Escape"){if(S.modal){S.modal=null;renderModalLayer()}else if(S.mega){S.mega=null;renderMegaLayer()}else if(S.tasksOpen){S.tasksOpen=false;renderDrawerLayer()}return}
+  if(S.modal&&S.modal.type==="cmd"){
+    if(e.key==="Enter"&&e.target.id==="cmd-input"){e.preventDefault();document.querySelector('#palette-results [data-do="run-palette"]')?.click()}
+    else if(e.key==="ArrowDown"){e.preventDefault();const items=Array.from(document.querySelectorAll('#palette-results [data-do="run-palette"]'));if(items.length)items[0].focus?.()}
+  }
+  if(e.key==="Enter"&&e.target.classList.contains("switch")){e.preventDefault();e.target.click()}
+});
+document.addEventListener("mouseup",e=>{
+  const box=e.target.closest("[data-app-logbox]");if(!box)return;
+  setTimeout(()=>{const txt=window.getSelection().toString();if(txt&&txt.trim()){copyText(txt);S.settings.copied=txt.length;const st=document.querySelector("[data-copy-status]"),bg=document.querySelector("[data-copy-badge]");if(st)st.textContent=`已自动复制 ${txt.length} 个字符`;if(bg)bg.style.display="inline-flex"}},10);
+});
+function copyText(txt){try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).catch(()=>fallbackCopy(txt));else fallbackCopy(txt)}catch(e){fallbackCopy(txt)}}
+function fallbackCopy(txt){try{const ta=document.createElement("textarea");ta.value=txt;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove()}catch(e){}}
+
+/* ================= 主渲染 ================= */
+function renderLabBar(){
+  const sc=S.scene;
+  return `<div class="labbar"><div class="lab-brand">IT Ops · UI 架构重做版 <span class="lab-badge">V2 零删减</span></div>
+    <div class="lab-schemes">${["a","b","c"].map(k=>`<button class="${S.scheme===k?"active":""}" data-do="pick-scheme" data-scheme="${k}">${k.toUpperCase()} · ${SCHEMES[k].sub}</button>`).join("")}</div>
+    <div class="lab-scenes">${[
+      ["overview","三架构对比",sc==="overview"],["workbench","完整工具详情",sc==="workbench"&&getMode()==="detail"],["list","配置档列表",sc==="workbench"&&getMode()==="list"],["results","解析三视图",false],["tree","MIB OID 树",sc==="workbench"&&S.toolId==="mib-parse"&&curPage().id==="tree"],["settings","设置中心",sc==="settings"],["blueprint","架构蓝图",sc==="blueprint"],["audit","字段核对",sc==="audit"]
+    ].map(x=>`<button class="${x[2]?"active":""}" data-do="lab-scene" data-v="${x[0]}">${x[1]}</button>`).join("")}</div><span class="sp"></span><button class="lab-clean-btn" data-do="clean-toggle" title="隐藏导览条，进入纯净全屏原型">纯净视图 ↗</button></div>`;
+}
+function renderApp(){
+  document.body.classList.toggle("is-clean",S.clean);
+  const app=document.getElementById("app");let body="";
+  if(S.scene==="overview")body=`<div class="app-window scheme-${S.scheme}" data-theme="${S.theme[S.scheme]}">${renderOverview()}</div>`;
+  else body=`<div class="app-window scheme-${S.scheme}" data-scheme="${S.scheme}" data-theme="${S.theme[S.scheme]}">${S.scheme==="a"?shellA():S.scheme==="b"?shellB():shellC()}</div>`;
+  app.innerHTML=(S.clean?"":renderLabBar())+body;
+  renderMegaLayer();
+}
+(function init(){
+  if(!initParams.has("scene")&&location.hash.includes("=")){try{const hp=new URLSearchParams(location.hash.slice(1));if(hp.get("scene"))S.scene=hp.get("scene");if(hp.get("scheme")&&["a","b","c"].includes(hp.get("scheme")))S.scheme=hp.get("scheme");if(hp.get("tool"))S.toolId=hp.get("tool");if(hp.get("page"))S.pageByTool[S.toolId]=hp.get("page");if(hp.get("mode"))S.modeByTool[S.toolId]=hp.get("mode")}catch(e){}}
+  // 预置两个真实的运行中服务，便于演示跨工具任务聚合与侧栏运行点
+  S.running["snmp-mock:start"]={toolId:"snmp-mock",toolName:"SNMP Mock",actionId:"start",label:"启动",pageID:"console",pageTitle:"SNMP Mock",pct:62,persistent:true,timer:null,start:Date.now()-120000};
+  S.running["syslog-recv:start"]={toolId:"syslog-recv",toolName:"Syslog 接收",actionId:"start",label:"启动监听",pageID:"console",pageTitle:"Syslog 接收",pct:78,persistent:true,timer:null,start:Date.now()-80000};
+  S.hist=[{tool:S.toolId,page:S.pageByTool[S.toolId],mode:S.modeByTool[S.toolId],scene:S.scene}];S.histIdx=0;
+  renderApp();
+  document.body.insertAdjacentHTML("beforeend",`<div id="mega-layer"></div><div id="drawer-layer"></div><div id="modal-layer"></div><div id="toast-layer"></div>`);
+  renderMegaLayer();
+})();
+
+</script>
+</body>
+</html>

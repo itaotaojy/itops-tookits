@@ -1,0 +1,11 @@
+<190>Dec 22 10:00:01 rt-01 BGP: neighbor 10.0.0.2 went to Established
+
+<190>Dec 22 10:00:02 rt-01 BGP: neighbor 10.0.0.2 went to Idle
+this is not a syslog line at all
+<165>1 2026-12-22T10:00:03.000Z rt-01 bgpd 1234 BGP - neighbor 10.0.0.3 up
+<999>Dec 22 10:00:04 rt-01 IF: interface Gi0/2 link down
+<190>Dec 22 10:00:05 rt-01 sshd[1234]: Accepted password for admin
+<191>Dec 22 10:00:06 rt-01 IF: interface Gi0/3 link down
+garbage without pri
+<190>Dec 22 10:00:07 rt-01 kernel: eth0: link up
+<134>1 2026-12-22T10:00:08Z sw-core-01 snmpd - - - trap sent

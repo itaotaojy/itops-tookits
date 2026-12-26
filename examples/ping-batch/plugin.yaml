@@ -1,0 +1,14 @@
+apiVersion: itops.plugin/v1
+kind: tool
+name: ping-batch
+version: 0.1.0
+description: 批量 Ping 示例插件：探测多个主机的连通性与 RTT，结果以表格展示
+entrypoint:
+  windows-amd64: bin/ping-batch.exe
+  linux-amd64: bin/ping-batch-linux-amd64
+  linux-arm64: bin/ping-batch-linux-arm64
+runtime: stdio-jsonrpc
+protocolVersion: 1
+permissions:
+  - exec
+  - network

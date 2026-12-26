@@ -1,0 +1,20 @@
+{
+  "failures": [],
+  "runtimeErrors": [],
+  "consoleErrors": [],
+  "checkedAt": "2026-12-24T15:25:15.772Z",
+  "summary": {
+    "fields": 27,
+    "formButtons": [
+      "开始发送",
+      "停止",
+      "保存配置档",
+      "删除配置档",
+      "自检"
+    ],
+    "inlineActions": 2,
+    "presets": 7,
+    "tokens": 15,
+    "profileActions": 4
+  }
+}

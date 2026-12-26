@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MIB 解析 · 仪器台工作台（F 风格复刻原型）</title>
+<style>
+:root{
+  --bg:#E8E7E1;--plate:#F8F7F3;--plate-2:#F0EFE9;--card:#FFFFFF;
+  --line:#D6D4CB;--line-2:#C2C0B7;--ink:#1B1D20;--ink-2:#4D5158;--ink-3:#7C8088;
+  --accent:#FF4D00;--accent-hover:#E64400;--accent-soft:#FFF0E8;
+  --ok:#18794E;--ok-bright:#2FD27D;--ok-soft:#E6F5EC;--warn:#B36800;--warn-soft:#FFF5E0;--err:#D13B2B;--err-soft:#FCECE9;
+  --bezel:#191B1F;--bezel-2:#22252B;--bezel-line:#31353D;--bezel-ink:#F2F1EC;--bezel-dim:#8C919B;
+  --mono:Consolas,"SF Mono","JetBrains Mono","Cascadia Mono",Menlo,monospace;
+  --sans:"Inter","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font:12.5px/1.45 var(--sans);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font-family:inherit;cursor:pointer}
+input,select{font-family:inherit}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+.sp{flex:1}
+.muted{color:var(--ink-3)}
+.lnk{color:var(--ink-2);text-decoration:underline dotted transparent;cursor:pointer}
+.lnk:hover{color:var(--accent);text-decoration-color:var(--accent)}
+
+/* ===== 全局深色应用栏（与桌面端一致） ===== */
+.appbar{height:46px;background:#1B1D21;color:#C9CDD4;display:flex;align-items:center;gap:8px;padding:0 14px;flex:none;user-select:none}
+.brand{display:flex;align-items:center;gap:9px;color:#fff;font-weight:700;font-size:14px;margin-right:14px}
+.brand-mark{width:24px;height:24px;border-radius:6px;background:#2B2E35;border:1px solid #3C414B;display:flex;align-items:center;justify-content:center;font:700 11px var(--mono);color:#FF7A47}
+.ver{font:11px var(--mono);color:#858B96;font-weight:400}
+.nav-item{padding:6px 12px;border-radius:6px;font-size:12.5px;color:#B9BEC7}
+.nav-item:hover{background:#252830;color:#fff}
+.tab-pill{display:flex;align-items:center;gap:8px;background:#343841;border:1px solid #474C57;color:#fff;border-radius:6px;padding:4px 11px;font-size:12px;margin-left:6px}
+.tab-pill i{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+
+/* ===== 外壳与二级顶栏 ===== */
+.stage{height:calc(100vh - 46px);display:flex;flex-direction:column;min-height:0;background:var(--bg)}
+.topbar{height:46px;flex:none;background:var(--plate);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 14px}
+.crumb{display:flex;align-items:baseline;gap:8px;margin-right:6px}
+.crumb b{font-size:14px;font-weight:700;color:var(--ink)}
+.crumb span{font:10.5px var(--mono);color:var(--ink-3);letter-spacing:.06em}
+.seg-tabs{display:flex;background:var(--plate-2);border:1px solid var(--line);border-radius:6px;padding:2px;gap:2px}
+.seg-tab{border:none;background:transparent;padding:4px 11px;font-size:12px;color:var(--ink-2);border-radius:4px;font-weight:500}
+.seg-tab.active{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08);font-weight:600}
+.prof-sel{height:29px;width:214px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:5px;padding:0 8px;font-size:12px;outline:none}
+.tbtn{height:29px;border:1px solid var(--line);background:var(--plate);color:var(--ink-2);border-radius:5px;padding:0 10px;font-size:12px;display:inline-flex;align-items:center;gap:6px}
+.tbtn:hover{background:var(--card);color:var(--ink);border-color:var(--line-2)}
+.tbtn.icon{width:30px;padding:0;justify-content:center}
+
+/* ===== 双栏工作台 ===== */
+.workarea{flex:1;min-height:0;padding:12px 14px;overflow:hidden}
+.bench-grid{display:grid;grid-template-columns:374px minmax(0,1fr);gap:12px;height:100%;min-height:0}
+.plate{background:var(--plate);border:1px solid var(--line);border-radius:6px;box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 1px 2px rgba(20,22,26,.04);display:flex;flex-direction:column;min-height:0;min-width:0}
+.plate-hd{height:36px;flex:none;padding:0 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.sec-idx{font:700 10.5px var(--mono);color:var(--accent);letter-spacing:.04em}
+.plate-title{font-size:12.5px;font-weight:650;color:var(--ink)}
+.plate-sub{font:10px var(--mono);color:var(--ink-3);letter-spacing:.05em}
+.plate-bd{padding:11px 12px;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow:hidden}
+
+.f-cell{display:flex;flex-direction:column;gap:5px;min-width:0}
+.f-lab{font-size:11px;color:var(--ink-2);font-weight:500;display:flex;align-items:center;justify-content:space-between}
+.ctl{height:30px;border:1px solid var(--line-2);border-radius:4px;background:var(--card);color:var(--ink);padding:0 9px;font-size:12px;outline:none}
+.ctl:focus{border-color:var(--ink);box-shadow:0 0 0 2px rgba(255,77,0,.12)}
+.path-input{font-family:var(--mono);font-size:11.5px}
+.mode-tag{font:700 10px var(--mono);padding:1px 6px;border-radius:3px;background:var(--plate-2);border:1px solid var(--line);color:var(--ink-2)}
+.btn{height:30px;border:1px solid var(--line-2);background:var(--card);color:var(--ink);border-radius:5px;padding:0 10px;font-size:12px;font-weight:550;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.btn:hover{background:var(--plate-2);border-color:var(--ink-3)}
+.btn.sm{height:27px;padding:0 8px;font-size:11.5px}
+.btn.ghost{background:transparent;border-color:var(--line)}
+.btn.ghost:hover{background:var(--plate-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
+.btn.primary:hover{background:var(--accent-hover)}
+.btn.danger-text{color:var(--err)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-txt{border:none;background:transparent;color:var(--ink-2);font-size:11.5px;padding:3px 5px;border-radius:4px}
+.btn-txt:hover{background:var(--plate-2);color:var(--ink)}
+
+.recent-row{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--ink-3)}
+.recent-row select{flex:1;height:26px;border:1px solid var(--line);background:transparent;color:var(--ink-2);border-radius:4px;padding:0 6px;font-size:11px;outline:none}
+.switch-row{display:flex;align-items:flex-start;gap:8px;padding:8px 9px;border:1px solid var(--line);background:var(--card);border-radius:5px;cursor:pointer;user-select:none}
+.switch-row input{margin:2px 0 0;accent-color:var(--accent)}
+.switch-t{font-size:12px;font-weight:600;color:var(--ink)}
+.switch-s{font-size:10.5px;color:var(--ink-3);margin-top:1px}
+
+.parse-status{display:flex;flex-direction:column;gap:5px;padding:8px 10px;background:var(--plate-2);border:1px solid var(--line);border-radius:5px;font-size:11.5px;color:var(--ink-2);flex:none}
+.ps-line{display:flex;align-items:center;gap:7px;min-width:0}
+.led{width:7px;height:7px;border-radius:50%;background:#B5B3AA;flex:none}
+.led.ok{background:var(--ok-bright);box-shadow:0 0 0 3px rgba(47,210,125,.15)}
+.led.orange{background:var(--accent);box-shadow:0 0 0 3px rgba(255,77,0,.14)}
+.led.warn{background:#E59B12;box-shadow:0 0 0 3px rgba(229,155,18,.16)}
+.led.err{background:var(--err)}
+.ind-bar{height:3px;background:var(--line);border-radius:2px;overflow:hidden}
+.ind-fill{height:100%;width:36%;background:var(--accent);border-radius:2px;animation:slide 1.1s ease-in-out infinite}
+@keyframes slide{0%{transform:translateX(-110%)}100%{transform:translateX(310%)}}
+
+.left-actions{display:flex;gap:7px;flex:none}
+.kv-box{flex:1;min-height:120px;border:1px solid var(--line);border-radius:5px;background:var(--card);padding:8px 11px;display:flex;flex-direction:column;overflow:auto}
+.kv-box-hd{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--ink-3);padding-bottom:5px;margin-bottom:2px;border-bottom:1px solid var(--line)}
+.kv-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5.5px 0;border-bottom:1px dashed var(--line);font-size:11.5px}
+.kv-row:last-child{border-bottom:none}
+.kv-k{font:10.5px var(--mono);color:var(--ink-3);flex:none}
+.kv-v{font:600 11.5px var(--mono);color:var(--ink);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ===== 右栏工作台 ===== */
+.cfg-strip{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:6px;padding:9px 12px;display:flex;flex-direction:column;gap:7px;flex:none}
+.cs-row{display:flex;align-items:center;gap:10px;min-width:0}
+.cs-title{font-size:12px;font-weight:700;color:var(--ink)}
+.cs-sub{font-size:11px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs-grid{display:grid;grid-template-columns:minmax(230px,1.6fr) auto minmax(180px,1.4fr);align-items:end;gap:10px}
+
+.mode-row{display:flex;align-items:center;gap:10px;flex:none}
+.rocker{display:inline-flex;background:#22242A;border:1px solid #15171B;padding:3px;border-radius:6px;gap:3px;box-shadow:inset 0 1px 3px rgba(0,0,0,.35)}
+.rk-opt{height:30px;padding:0 15px;border:none;background:transparent;color:#9FA4AD;font-size:12px;font-weight:600;border-radius:4px;display:inline-flex;align-items:center;gap:7px}
+.rk-opt:hover{color:#E7E7E3}
+.rk-opt.active{background:#F7F6F1;color:#191B1F;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.rk-opt.active::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.rk-note{font-size:11px;color:var(--ink-3)}
+
+.payload-sec{flex:1;min-height:0;display:flex;flex-direction:column;gap:7px}
+.ps-hd{display:flex;align-items:center;gap:8px;flex:none;min-width:0}
+.ps-title{font-size:13px;font-weight:700;color:var(--ink)}
+.ps-cnt{font:11px var(--mono);color:var(--ink-3)}
+.search-wrap{position:relative;display:flex;align-items:center;width:264px}
+.search-wrap .ctl{width:100%;padding-right:26px;height:28px;font-size:11.5px}
+.search-clear{position:absolute;right:4px;border:none;background:transparent;color:var(--ink-3);font-size:13px;padding:0 4px}
+.agg-btn{height:28px;padding:0 9px;border:1px solid var(--line);background:var(--card);color:var(--ink-2);border-radius:4px;font-size:11.5px;display:inline-flex;align-items:center;gap:6px}
+.agg-btn.on{border-color:#F5BFA6;background:var(--accent-soft);color:var(--ink)}
+.agg-dot{width:6px;height:6px;border-radius:50%;background:#B5B3AA}
+.agg-btn.on .agg-dot{background:var(--accent)}
+.line-pager{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:4px;background:var(--card);overflow:hidden}
+.line-pager button{border:none;background:transparent;width:22px;height:26px;color:var(--ink-2);font-family:var(--mono)}
+.line-pager button:hover{background:var(--plate-2)}
+.line-pager span{font:10.5px var(--mono);padding:0 6px;color:var(--ink-2);border-left:1px solid var(--line);border-right:1px solid var(--line);height:26px;line-height:26px}
+
+.table-box{flex:1;min-height:100px;border:1px solid var(--line);border-radius:5px;background:var(--card);display:flex;flex-direction:column;overflow:hidden}
+.tbl-head,.tbl-row{display:grid;grid-template-columns:190px 200px 112px 112px minmax(150px,1fr);align-items:center;gap:10px;padding:0 11px}
+.tbl-head{height:31px;flex:none;background:var(--plate-2);border-bottom:1px solid var(--line);font-size:11px;font-weight:600;color:var(--ink-3)}
+.tbl-body{flex:1;min-height:0;overflow-y:auto}
+.tbl-row{min-height:33px;border-bottom:1px solid var(--line);font-size:11.5px;cursor:pointer}
+.tbl-row:hover{background:var(--plate-2)}
+.tbl-row.selected{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.c-name{font:600 11.5px var(--mono);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-oid{font:11px var(--mono);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-desc{font-size:11px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.type-pill{font:700 10px var(--mono);padding:1px 6px;border-radius:3px;background:var(--plate-2);border:1px solid var(--line);color:var(--ink-2);display:inline-block}
+.type-pill.t-int{background:var(--ok-soft);color:var(--ok);border-color:#C6E7D3}
+.type-pill.t-str{background:#EEF2FF;color:#3B4B9B;border-color:#D8E0FA}
+.type-pill.t-oid{background:var(--accent-soft);color:var(--accent-hover);border-color:#F8D3C2}
+.stamp{font:700 10.5px var(--mono);padding:2px 8px;border-radius:3px;background:var(--ok-soft);color:var(--ok);border:1px solid #B7E0C7;display:inline-block}
+.stamp.warn{background:var(--warn-soft);color:var(--warn);border-color:#ECD29A}
+.stamp.err{background:var(--err-soft);color:var(--err);border-color:#F2C4BE}
+.stamp.mute{background:var(--plate-2);color:var(--ink-3);border-color:var(--line)}
+
+.tree-box{flex:1;min-height:100px;border:1px solid var(--line);border-radius:5px;background:var(--card);overflow-y:auto;padding:5px 0}
+.tree-row{display:flex;align-items:center;gap:7px;height:28px;padding:0 11px 0 calc(12px + var(--d)*18px);cursor:pointer;font-size:12px;border-left:3px solid transparent;min-width:max-content}
+.tree-row:hover{background:var(--plate-2)}
+.tree-row.selected{background:var(--accent-soft);border-left-color:var(--accent)}
+.tree-row.match-active{box-shadow:inset 0 0 0 1px var(--accent)}
+.tw-btn{width:18px;height:20px;border:none;background:transparent;color:var(--ink-3);font:12px var(--mono);padding:0}
+.tw-arc{font:700 11.5px var(--mono);color:var(--ink-2);min-width:20px}
+.tw-name{font:600 12px var(--mono);color:var(--ink)}
+.tw-detail{font:11px var(--mono);color:var(--ink-3);margin-left:8px}
+
+.pager-bar{display:flex;align-items:center;justify-content:space-between;flex:none;font-size:11px;color:var(--ink-3)}
+.pager-r{display:flex;align-items:center;gap:7px}
+
+/* 节点详情折叠区（复刻微调折叠区） */
+.tune-bar{margin:0;padding:7px 10px;border:1px dashed var(--line-2);border-radius:5px;background:var(--plate-2);display:flex;align-items:center;gap:8px;flex:none;cursor:pointer;font-size:11.5px}
+.tune-bar:hover{border-color:var(--ink-3)}
+.tune-arrow{font:11px var(--mono);color:var(--ink-2);display:inline-block;transition:transform .1s}
+.tune-bar.open .tune-arrow{transform:rotate(90deg)}
+.detail-panel{margin:0;padding:9px 11px;border:1px solid var(--line);border-radius:5px;background:var(--card);flex:none;max-height:186px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.dp-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dp-name{font:700 13px var(--mono);color:var(--ink)}
+.dp-oid{font:11.5px var(--mono);color:var(--accent-hover)}
+.dp-desc{font-size:11.5px;line-height:1.55;color:var(--ink-2);margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.seg-chip{font:10.5px var(--mono);padding:2px 7px;border:1px solid var(--line);background:var(--plate-2);border-radius:3px;color:var(--ink)}
+.dp-lab{font:10.5px var(--mono);color:var(--ink-3);min-width:54px}
+
+.merged-footer{flex:none;padding:9px 12px;border-top:1px solid var(--line);background:var(--plate);display:flex;align-items:center;gap:9px;border-radius:0 0 6px 6px}
+.foot-note{flex:1;min-width:0;font-size:11px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.cta-main{height:38px;padding:0 26px;font-size:13.5px;font-weight:700;background:var(--accent);color:#fff;border:1px solid var(--accent);border-radius:5px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.cta-main:hover{background:var(--accent-hover)}
+.cta-main:disabled{opacity:.55;cursor:not-allowed}
+.cta-cancel{height:38px;padding:0 15px;font-size:12.5px;font-weight:650;color:var(--err);background:var(--card);border:1px solid var(--err);border-radius:5px}
+.cta-cancel:hover{background:var(--err-soft)}
+
+/* 历史任务列表 */
+.list-panel{background:var(--plate);border:1px solid var(--line);border-radius:6px;height:100%;display:flex;flex-direction:column;overflow:hidden}
+.list-toolbar{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);flex:none}
+.prof-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.prof-table th{text-align:left;font-size:11px;font-weight:600;color:var(--ink-3);padding:9px 12px;background:var(--plate-2);border-bottom:1px solid var(--line)}
+.prof-table td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:12px}
+.prof-table tr:hover td{background:var(--plate-2)}
+.prof-name{font-weight:650;color:var(--ink)}
+.prof-sub{font:11px var(--mono);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 弹层与 Toast */
+.modal-scrim{position:fixed;inset:0;background:rgba(22,24,28,.4);backdrop-filter:blur(1.5px);z-index:60;display:flex;align-items:center;justify-content:center;padding:24px}
+.modal-box{width:860px;max-width:95vw;max-height:86vh;background:var(--plate);border:1px solid var(--line-2);border-radius:8px;box-shadow:0 22px 60px rgba(0,0,0,.24);display:flex;flex-direction:column;color:var(--ink)}
+.modal-box.md{width:600px}
+.dr-hd{min-height:44px;padding:8px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dr-title{font-size:14px;font-weight:700}
+.dr-body{flex:1;min-height:0;overflow:auto;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.log-console{background:var(--bezel);color:#D4D8DF;border-radius:5px;padding:10px 12px;font:11.5px/1.65 var(--mono);height:380px;overflow:auto}
+.lg-ok{color:#6EE7A8}.lg-warn{color:#FCD37D}.lg-error{color:#FF8A7A}.lg-info{color:#C9CED8}
+.seg-mini{display:inline-flex;border:1px solid var(--line);border-radius:5px;overflow:hidden;background:var(--card)}
+.seg-mini button{border:none;background:transparent;height:28px;padding:0 10px;font-size:11.5px;color:var(--ink-2)}
+.seg-mini button.active{background:var(--ink);color:var(--card)}
+.file-err-box{background:var(--err-soft);border:1px solid #F0C4BE;border-radius:5px;padding:9px 11px;font:11.5px/1.6 var(--mono);color:#8E261A;white-space:pre-wrap}
+.honesty-box{border:1px solid var(--line);background:var(--plate-2);border-radius:5px;padding:10px 12px;font-size:11.5px;line-height:1.6;color:var(--ink-2)}
+.empty-state{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:var(--ink-3);font-size:12px;text-align:center;padding:24px}
+
+.toast-stack{position:fixed;bottom:18px;right:18px;z-index:90;display:flex;flex-direction:column;gap:7px;pointer-events:none}
+.toast{pointer-events:auto;min-width:260px;max-width:460px;background:#1E2026;color:#F2F1EC;border-left:3px solid var(--ok-bright);border-radius:5px;padding:10px 13px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.toast.err{border-left-color:var(--err)}
+.toast.warn{border-left-color:#E59B12}
+
+[data-theme="rack"]{--bg:#131518;--plate:#1B1E23;--plate-2:#21242B;--card:#22262D;--line:#2D313A;--line-2:#3B404B;--ink:#ECEBE6;--ink-2:#B2B7C0;--ink-3:#7E8592;--accent-soft:#34251E;--ok-soft:#1A2E25;--warn-soft:#332B1A;--err-soft:#362220}
+[data-theme="rack"] .plate{box-shadow:none}
+[data-theme="rack"] .rk-opt.active{background:#ECEBE6}
+[data-theme="rack"] .type-pill.t-str{background:#252C48;color:#A9B8FF;border-color:#36406B}
+[data-theme="rack"] .stamp{color:#6EE7A8}
+[data-theme="rack"] .stamp.warn{color:#FCD37D}
+[data-theme="rack"] .stamp.err{color:#FF8A7A}
+[data-theme="rack"] .file-err-box{color:#FF9B8C}
+</style>
+</head>
+<body>
+<div class="appbar">
+  <div class="brand"><span class="brand-mark">IO</span> IT Ops Toolkit <span class="ver">vtest</span></div>
+  <div class="nav-item">首页</div>
+  <div class="nav-item">工具矩阵</div>
+  <div class="nav-item">最近配置</div>
+  <div class="tab-pill"><i></i><span class="mono">TX</span> MIB 解析 <span class="muted" style="margin-left:4px">×</span></div>
+  <div class="sp"></div>
+  <div class="nav-item mono" style="font-size:11px">设置 ⚙</div>
+</div>
+
+<div class="stage">
+  <div class="topbar" id="subTopbar"></div>
+  <div class="workarea" id="workarea"></div>
+</div>
+
+<div class="modal-scrim" id="modalRoot" hidden onclick="if(event.target===this)closeModal()"></div>
+<div class="toast-stack" id="toasts"></div>
+
+<script>
+/* ================= 模拟数据与状态 ================= */
+const BASE_OIDS = [
+  {name:'ifIndex',oid:'1.3.6.1.2.1.2.2.1.1',type:'Integer32',module:'IF-MIB',brand:'标准',deviceType:'通用',desc:'A unique value, greater than zero, for each interface.',index:'ifIndex'},
+  {name:'ifDescr',oid:'1.3.6.1.2.1.2.2.1.2',type:'DisplayString',module:'IF-MIB',brand:'华为',deviceType:'交换机/路由器',desc:'A textual string containing information about the interface. This string should include the name of the manufacturer, the product name and the version of the hardware interface.',index:'ifIndex'},
+  {name:'ifType',oid:'1.3.6.1.2.1.2.2.1.3',type:'IANAifType',module:'IF-MIB',brand:'标准',deviceType:'通用',desc:'The type of interface, for example ethernetCsmacd(6), ppp(23), or softwareLoopback(24).',index:'ifIndex',map:{'1':'other','6':'ethernetCsmacd','23':'ppp','24':'softwareLoopback','135':'l2vlan'}},
+  {name:'ifMtu',oid:'1.3.6.1.2.1.2.2.1.4',type:'Integer32',module:'IF-MIB',brand:'标准',deviceType:'通用',desc:'The size of the largest packet which can be sent/received on the interface, specified in octets.',index:'ifIndex'},
+  {name:'ifSpeed',oid:'1.3.6.1.2.1.2.2.1.5',type:'Gauge32',module:'IF-MIB',brand:'标准',deviceType:'通用',desc:'An estimate of the interface current bandwidth in bits per second.',index:'ifIndex'},
+  {name:'ifPhysAddress',oid:'1.3.6.1.2.1.2.2.1.6',type:'PhysAddress',module:'IF-MIB',brand:'标准',deviceType:'通用',desc:'The interface address at its protocol sub-layer, for example a MAC address for an Ethernet interface.',index:'ifIndex'},
+  {name:'ifAdminStatus',oid:'1.3.6.1.2.1.2.2.1.7',type:'INTEGER',module:'IF-MIB',brand:'标准',deviceType:'通用',desc:'The desired state of the interface. The testing(3) state indicates that no operational packets can be passed.',index:'ifIndex',map:{'1':'up','2':'down','3':'testing'}},
+  {name:'ifOperStatus',oid:'1.3.6.1.2.1.2.2.1.8',type:'INTEGER',module:'IF-MIB',brand:'标准',deviceType:'通用',desc:'The current operational state of the interface. A linkDown transition occurs when the interface fails to come up.',index:'ifIndex',map:{'1':'up','2':'down','3':'testing','4':'unknown','5':'dormant','6':'notPresent','7':'lowerLayerDown'}},
+  {name:'ifInOctets',oid:'1.3.6.1.2.1.2.2.1.10',type:'Counter32',module:'IF-MIB',brand:'标准',deviceType:'通用',desc:'The total number of octets received on the interface, including framing characters.',index:'ifIndex'},
+  {name:'ifInDiscards',oid:'1.3.6.1.2.1.2.2.1.13',type:'Counter32',module:'IF-MIB',brand:'标准',deviceType:'通用',desc:'The number of inbound packets which were chosen to be discarded even though no errors had been detected.',index:'ifIndex'},
+  {name:'ifInErrors',oid:'1.3.6.1.2.1.2.2.1.14',type:'Counter32',module:'IF-MIB',brand:'标准',deviceType:'通用',desc:'The number of inbound packets that contained errors preventing them from being deliverable to a higher-layer protocol.',index:'ifIndex'},
+  {name:'ifOutOctets',oid:'1.3.6.1.2.1.2.2.1.16',type:'Counter32',module:'IF-MIB',brand:'标准',deviceType:'通用',desc:'The total number of octets transmitted out of the interface, including framing characters.',index:'ifIndex'},
+  {name:'ifOutDiscards',oid:'1.3.6.1.2.1.2.2.1.19',type:'Counter32',module:'IF-MIB',brand:'标准',deviceType:'通用',desc:'The number of outbound packets which were chosen to be discarded even though no errors had been detected.',index:'ifIndex'},
+  {name:'ifOutErrors',oid:'1.3.6.1.2.1.2.2.1.20',type:'Counter32',module:'IF-MIB',brand:'标准',deviceType:'通用',desc:'The number of outbound packets that could not be transmitted because of errors.',index:'ifIndex'},
+  {name:'sysDescr',oid:'1.3.6.1.2.1.1.1',type:'DisplayString',module:'SNMPv2-MIB',brand:'标准',deviceType:'通用',desc:'A textual description of the entity, including the full name and version identification of the hardware, software operating-system, and networking software.',map:null},
+  {name:'sysObjectID',oid:'1.3.6.1.2.1.1.2',type:'OBJECT IDENTIFIER',module:'SNMPv2-MIB',brand:'标准',deviceType:'通用',desc:'The vendor-autonomous-type object identifier assigned to this device by its manufacturer.',map:null},
+  {name:'sysUpTime',oid:'1.3.6.1.2.1.1.3',type:'TimeTicks',module:'SNMPv2-MIB',brand:'标准',deviceType:'通用',desc:'The time (in hundredths of a second) since the network management portion of the system was last re-initialized.',map:null},
+  {name:'sysName',oid:'1.3.6.1.2.1.1.5',type:'DisplayString',module:'SNMPv2-MIB',brand:'标准',deviceType:'通用',desc:'An administratively-assigned name for this managed node, conventionally fully-qualified domain name.',map:null},
+  {name:'sysLocation',oid:'1.3.6.1.2.1.1.6',type:'DisplayString',module:'SNMPv2-MIB',brand:'标准',deviceType:'通用',desc:'The physical location of this node (e.g., telephone closet, 3rd floor).',map:null},
+  {name:'sysContact',oid:'1.3.6.1.2.1.1.4',type:'DisplayString',module:'SNMPv2-MIB',brand:'标准',deviceType:'通用',desc:'The textual identification of the contact person for this managed node, together with information on how to contact this person.',map:null},
+  {name:'ipForwarding',oid:'1.3.6.1.2.1.4.1',type:'INTEGER',module:'IP-MIB',brand:'标准',deviceType:'路由器',desc:'The indication of whether this entity is acting as an IP gateway in respect to the forwarding of datagrams received by, but not addressed to, this entity.',map:{'1':'forwarding','2':'notForwarding'}},
+  {name:'ipAdEntAddr',oid:'1.3.6.1.2.1.4.20.1.1',type:'IpAddress',module:'IP-MIB',brand:'标准',deviceType:'路由器',desc:'The IP address to which this entry applies, uniquely identifying an interface address entry.',index:'ipAdEntAddr'},
+  {name:'ipAdEntIfIndex',oid:'1.3.6.1.2.1.4.20.1.2',type:'InterfaceIndex',module:'IP-MIB',brand:'标准',deviceType:'路由器',desc:'The index value which uniquely identifies the interface to which this entry is applicable.',index:'ipAdEntAddr'},
+  {name:'tcpConnState',oid:'1.3.6.1.2.1.6.13.1.1',type:'INTEGER',module:'TCP-MIB',brand:'标准',deviceType:'通用',desc:'The state of this TCP connection, managed via standard MIB-II TCP connection table objects.',index:'tcpConnLocalAddress, tcpConnLocalPort',map:{'1':'closed','2':'listen','5':'established','8':'closeWait'}},
+  {name:'udpLocalAddress',oid:'1.3.6.1.2.1.7.5.1.1',type:'IpAddress',module:'UDP-MIB',brand:'标准',deviceType:'通用',desc:'The local IP address for this UDP listener.',index:'udpLocalAddress, udpLocalPort'},
+  {name:'entPhysicalDescr',oid:'1.3.6.1.2.1.47.1.1.1.1.2',type:'SnmpAdminString',module:'ENTITY-MIB',brand:'华为',deviceType:'交换机',desc:'A textual description of physical entity, including vendor-specific hardware board or optical transceiver model.',index:'entPhysicalIndex'},
+  {name:'hwEntityBoardType',oid:'1.3.6.1.4.1.2011.5.25.31.1.1.1.1.11',type:'INTEGER',module:'HUAWEI-ENTITY-EXTENT-MIB',brand:'华为',deviceType:'交换机/路由器',desc:'The hardware board type, used by NMS to identify main control board, interface card, and power module.',index:'entPhysicalIndex'},
+  {name:'hwIfOpticalRxPower',oid:'1.3.6.1.4.1.2011.5.25.31.1.1.3.1.32',type:'Integer32',module:'HUAWEI-DEVICE-MIB',brand:'华为',deviceType:'交换机',desc:'Optical module receive power in 0.01 dBm units. Values out of threshold trigger optical power alarms.',index:'entPhysicalIndex'}
+];
+
+function makeRows(seed, scale){
+  const out = BASE_OIDS.map(o => ({...o, map:o.map?{...o.map}:null}));
+  // 追加接口扩展列，模拟多文件批量提取的真实条目规模
+  const cols = [
+    {n:'ifInNUcastPkts',s:'17',t:'Counter32'},{n:'ifInBroadcastPkts',s:'21',t:'Counter32'},
+    {n:'ifHCInOctets',s:'31',t:'Counter64'},{n:'ifHCOutOctets',s:'34',t:'Counter64'},
+    {n:'ifAlias',s:'18',t:'DisplayString'},{n:'ifHighSpeed',s:'15',t:'Gauge32'}
+  ];
+  cols.forEach((c,ci)=>{
+    for(let i=1;i<=seed;i++){
+      out.push({name:c.n,oid:'1.3.6.1.2.1.2.2.1.'+c.s+'.'+i,type:c.t,module:'IF-MIB',brand:'标准',deviceType:'交换机/路由器',index:'ifIndex',desc:BASE_OIDS[ci%8].desc+' (column instance '+i+')',map:null});
+    }
+  });
+  return out.slice(0, scale || out.length);
+}
+
+const seedFiles = [
+  {name:'IF-MIB.mib',mod:'IF-MIB',status:'success',oids:38,err:''},
+  {name:'SNMPv2-MIB.mib',mod:'SNMPv2-MIB',status:'success',oids:21,err:''},
+  {name:'SNMPv2-SMI.mib',mod:'SNMPv2-SMI',status:'success',oids:4,err:''},
+  {name:'IP-MIB.mib',mod:'IP-MIB',status:'success',oids:19,err:''},
+  {name:'TCP-MIB.mib',mod:'TCP-MIB',status:'success',oids:11,err:''},
+  {name:'UDP-MIB.mib',mod:'UDP-MIB',status:'success',oids:6,err:''},
+  {name:'ENTITY-MIB.mib',mod:'ENTITY-MIB',status:'success',oids:23,err:''},
+  {name:'HUAWEI-ENTITY-EXTENT-MIB.mib',mod:'HUAWEI-ENTITY-EXTENT-MIB',status:'success',oids:42,err:''},
+  {name:'HUAWEI-DEVICE-MIB.mib',mod:'HUAWEI-DEVICE-MIB',status:'success',oids:36,err:''},
+  {name:'RFC1155-SMI.mib',mod:'RFC1155-SMI',status:'success',oids:3,err:''},
+  {name:'RFC-1212.mib',mod:'RFC-1212',status:'error',oids:0,err:'依赖模块 SMIv2-TC 无法解析：IMPORTS 中的 TimeTicks 在本地 MIB 目录未找到对应 MODULE-IDENTITY 声明。\n[--no-http] 已开启：禁止从在线 MIB 仓库下载依赖，解析已跳过该文件。\n建议：将厂商附带的 SMIv2-TC / RFC-1212 依赖 MIB 一并放入同一目录后重新解析。'},
+  {name:'HUAWEI-3GPP-NB-MIB.txt',mod:'UNKNOWN',status:'error',oids:0,err:'ASN.1 语法解析失败（line 148, column 17）：object-type 缺少必选子句 "::="。\n  expected "::=" but got "OBJECT-TYPE"  (token stream: SYNTAX Integer32 ::= { hwObjects 7 })\n文件编码：UTF-8（未检测到 BOM）。可在不开启 --no-http 的环境确认是否为截断的非标准私有 MIB。'}
+];
+
+function buildTask(id, src, mod, okF, failF, rows, over){
+  return Object.assign({id,source:src,mode:mod,noHTTP:true,status:'done',successFiles:okF,failedFiles:failF,totalOids:rows.length,createdAt:'2026-12-26 14:03:11',finishedAt:'2026-12-26 14:03:24',duration:'12.4s',rows,files:seedFiles}, over||{});
+}
+
+const TASKS = [
+  buildTask(12,'D:\\mibs\\huawei','dir',11,2,makeRows(11,186)),
+  buildTask(11,'D:\\mibs\\cisco-ios-xe','dir',64,0,makeRows(14,260)),
+  buildTask(10,'D:\\mibs\\vendor\\IF-MIB.mib','file',1,0,BASE_OIDS.slice(0,14)),
+  buildTask(9,'D:\\mibs\\incomplete-2026-12','dir',8,5,makeRows(4,44),{status:'cancelled',duration:'3.1s',finishedAt:'2026-12-25 18:22:09'}),
+  buildTask(8,'D:\\mibs\\ruijie','dir',39,0,makeRows(9,152))
+];
+
+const state = {
+  tab:'console', viewMode:'table',
+  source:'D:\\mibs\\huawei', noHTTP:true, srcMode:'dir',
+  curTaskId:12, followRun:true,
+  search:'', page:1, pageSize:50,
+  selectedOid:'1.3.6.1.2.1.2.2.1.2', detailOpen:true,
+  expanded:new Set(['1','1.3','1.3.6','1.3.6.1','1.3.6.1.2','1.3.6.1.2.1','1.3.6.1.2.1.2','1.3.6.1.2.1.2.2','1.3.6.1.2.1.2.2.1']),
+  treeSelected:'1.3.6.1.2.1.2.2.1.2', matchIdx:0, smartAgg:true,
+  running:false, cancelFlag:false, progressCur:0, progressTotal:0, curFile:'', timer:null,
+  modal:null, logFilter:'all', fileFilter:'all', fileSelected:0,
+  histFilter:'', pendingDel:null,
+  lastExportPath:'',
+  logs:[
+    {lv:'info',t:'14:03:11.102',m:'开始解析任务 #12（dir）: D:\\mibs\\huawei'},
+    {lv:'info',t:'14:03:11.108',m:'解释器: mib-parser\\.venv\\Scripts\\python.exe'},
+    {lv:'info',t:'14:03:11.642',m:'开始解析: D:\\mibs\\huawei\\IF-MIB.mib IF-MIB'},
+    {lv:'ok',t:'14:03:12.016',m:'完成: IF-MIB.mib  模块 IF-MIB  提取 38 条 OID'},
+    {lv:'info',t:'14:03:12.240',m:'开始解析: HUAWEI-ENTITY-EXTENT-MIB.mib HUAWEI-ENTITY-EXTENT-MIB'},
+    {lv:'ok',t:'14:03:13.104',m:'完成: HUAWEI-ENTITY-EXTENT-MIB.mib  模块 HUAWEI-ENTITY-EXTENT-MIB  提取 42 条 OID'},
+    {lv:'error',t:'14:03:14.880',m:'失败: RFC-1212.mib  模块 RFC-1212  依赖模块 SMIv2-TC 未找到（--no-http 禁止联网下载）'},
+    {lv:'error',t:'14:03:18.320',m:'失败: HUAWEI-3GPP-NB-MIB.txt  模块 UNKNOWN  ASN.1 语法解析失败 line 148: expected "::="' },
+    {lv:'ok',t:'14:03:23.514',m:'解析完成：成功 11 个文件，失败 2 个，OID 共 '+TASKS[0].totalOids+' 条'}
+  ]
+};
+
+/* ================= 工具函数 ================= */
+function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function curTask(){return TASKS.find(t=>t.id===state.curTaskId)||null}
+function shortPath(p){return p.length>38?'…'+p.slice(-37):p}
+function nowStr(){const d=new Date();return d.toTimeString().slice(0,8)+'.'+String(d.getMilliseconds()).padStart(3,'0')}
+function logLine(lv,m){state.logs.push({lv,t:nowStr(),m});if(state.logs.length>2000)state.logs.shift()}
+function toast(msg,kind){
+  const el=document.createElement('div');el.className='toast '+(kind||'');el.textContent=msg;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(()=>{el.style.opacity='0';el.style.transition='opacity .2s';setTimeout(()=>el.remove(),220)},3800);
+}
+function copyText(txt,label){
+  const done=()=>toast((label||'内容')+'已复制');
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done).catch(()=>fallbackCopy(txt,done))}
+  else fallbackCopy(txt,done);
+}
+function fallbackCopy(txt,done){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove();done()}
+function typeCls(t){
+  if(/Integer|Counter|Gauge|TimeTicks/i.test(t))return 'type-pill t-int';
+  if(/String|Address/i.test(t))return 'type-pill t-str';
+  if(/OID|IDENTIFIER/i.test(t))return 'type-pill t-oid';
+  return 'type-pill';
+}
+function statusBadge(t){
+  if(t.status==='running')return '<span class="stamp warn">运行中</span>';
+  if(t.status==='cancelled')return '<span class="stamp mute">已取消</span>';
+  if(t.status==='failed')return '<span class="stamp err">失败</span>';
+  return t.failedFiles>0?'<span class="stamp warn">部分文件失败</span>':'<span class="stamp">已完成</span>';
+}
+function setTab(t){state.tab=t;state.pendingDel=null;closeModal();renderAll()}
+function setViewMode(m){state.viewMode=m;if(m==='tree'){state.matchIdx=0}renderAll()}
+
+/* ================= 顶栏渲染 ================= */
+function renderTopbar(){
+  const selHtml = '<option value="">载入任务…</option>'+TASKS.map(t=>'<option value="'+t.id+'" '+(t.id===state.curTaskId?'selected':'')+'>#'+t.id+' · '+esc(shortPath(t.source))+'</option>').join('');
+  document.getElementById('subTopbar').innerHTML =
+    '<div class="crumb"><b>MIB 解析</b><span>MIB PARSE · SMIv1 / SMIv2</span></div>'+
+    '<div class="seg-tabs"><button class="seg-tab '+(state.tab==='console'?'active':'')+'" onclick="setTab(\'console\')">解析台</button>'+
+    '<button class="seg-tab '+(state.tab==='history'?'active':'')+'" onclick="setTab(\'history\')">历史任务 '+TASKS.length+'</button></div>'+
+    '<select class="prof-sel" onchange="if(this.value)quickLoadTask(Number(this.value))">'+selHtml+'</select>'+
+    '<div class="sp"></div>'+
+    '<button class="tbtn" onclick="openModal(\'python\')" title="查看解释器与脚本环境"><span style="width:6px;height:6px;border-radius:50%;background:var(--ok-bright);display:inline-block"></span> Python 环境</button>'+
+    '<button class="tbtn icon" onclick="toggleTheme()" title="切换浅色 / 深色机架主题">'+(document.body.getAttribute('data-theme')==='rack'?'☀':'◐')+'</button>';
+}
+function toggleTheme(){document.body.setAttribute('data-theme',document.body.getAttribute('data-theme')==='rack'?'':'rack');renderTopbar()}
+function quickLoadTask(id){loadTask(id,true)}
+function loadTask(id,notify){
+  const t=TASKS.find(x=>x.id===id);if(!t)return;
+  state.curTaskId=id;state.source=t.source;state.noHTTP=t.noHTTP;state.srcMode=t.mode;
+  state.page=1;state.viewMode='table';state.tab='console';
+  state.treeSelected='';state.matchIdx=0;state.search='';
+  state.selectedOid=(t.rows.find(r=>r.name==='ifDescr')||t.rows[0]||{}).oid||'';
+  renderAll();
+  if(notify)toast('已载入任务 #'+id+'：'+t.source);
+}
+
+/* ================= 左栏 ================= */
+function leftHTML(){
+  const t=curTask();
+  const srcMode=state.srcMode==='file'?'文件 FILE':'目录 DIR';
+  let stHtml='';
+  if(state.running){
+    stHtml='<div class="parse-status"><div class="ps-line"><span class="led orange"></span><b style="color:var(--ink)">正在解析 · 已处理 '+state.progressCur+' 个文件</b><div class="sp"></div><span class="mono muted">任务运行中</span></div>'+
+      '<div class="ind-bar"><div class="ind-fill"></div></div>'+
+      '<div class="mono muted" style="font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(state.curFile||'正在启动 Python 子进程…')+'</div></div>';
+  }else if(t){
+    const ledCls=t.status==='cancelled'?'warn':(t.failedFiles>0?'warn':'ok');
+    stHtml='<div class="parse-status"><div class="ps-line"><span class="led '+ledCls+'"></span><b style="color:var(--ink)">任务 #'+t.id+(t.status==='cancelled'?' 已取消（保留部分结果）':(t.failedFiles>0?' 完成 · 部分文件失败':' 解析完成'))+'</b><div class="sp"></div><span class="mono muted">'+t.duration+'</span></div>'+
+      '<div class="ps-line" style="font-size:11px"><span>已处理 <b class="mono">'+(t.successFiles+t.failedFiles)+'</b> 个文件</span><span class="muted">·</span><span style="color:var(--ok)">成功 '+t.successFiles+'</span>'+
+      (t.failedFiles>0?'<span class="muted">·</span><span class="lnk" style="color:var(--err)" onclick="openFilesModal(\'error\')">失败 '+t.failedFiles+'（查看）</span>':'')+'</div></div>';
+  }else{
+    stHtml='<div class="parse-status"><div class="ps-line"><span class="led"></span>就绪 · 填写目录或文件路径后开始解析</div></div>';
+  }
+  const recentOpts=TASKS.map(x=>'<option value="'+esc(x.source)+'">'+esc(shortPath(x.source))+'</option>').join('');
+  return '<div class="plate-hd"><span class="sec-idx">01</span><span class="plate-title">输入源与解析</span><span class="plate-sub">SOURCE · INGEST</span><div class="sp"></div><span class="mode-tag">'+srcMode+'</span></div>'+
+    '<div class="plate-bd">'+
+      '<div class="f-cell"><div class="f-lab"><span>目录 / 文件路径</span><span class="mono muted" style="font-size:10px">source</span></div>'+
+        '<input id="srcInput" class="ctl path-input" value="'+esc(state.source)+'" placeholder="例如 D:\\mibs\\all_mibs" oninput="onSourceInput(this.value)" style="width:100%">'+
+        '<div style="display:flex;gap:6px;margin-top:2px"><button class="btn sm" style="flex:1" onclick="pickSource(\'dir\')">选目录</button><button class="btn sm" style="flex:1" onclick="pickSource(\'file\')">选文件</button></div></div>'+
+      '<div class="recent-row"><span style="flex:none">最近</span><select onchange="pickRecent(this.value)" style="width:100%"><option value="">选择最近解析过的路径…</option>'+recentOpts+'</select></div>'+
+      '<label class="switch-row"><input type="checkbox" '+(state.noHTTP?'checked':'')+' onchange="onNoHttp(this.checked)"><div><div class="switch-t">离线解析（--no-http）</div><div class="switch-s">禁止网络下载依赖；缺失依赖直接记为文件失败，不访问外网</div></div></label>'+
+      stHtml+
+      '<div class="left-actions"><button class="btn ghost" style="flex:1" onclick="reparseSource()">重新解析当前源</button><button class="btn ghost" onclick="clearSource()">清空</button></div>'+
+      '<div class="kv-box"><div class="kv-box-hd"><span>当前任务读数</span><span class="mono">'+(t?'#'+t.id:'—')+'</span></div>'+
+        kvRow('模式',t?(t.mode==='dir'?'DIR':'FILE'):'—')+
+        kvRow('离线 --no-http',state.noHTTP?'开启':'关闭')+
+        kvRow('解释器','Python 3.12 · 就绪')+
+        kvRow('成功文件',t?t.successFiles+' 个':'—')+
+        '<div class="kv-row"><span class="kv-k">失败文件</span>'+(t&&t.failedFiles>0?'<span class="kv-v lnk" style="color:var(--err)" onclick="openFilesModal(\'error\')">'+t.failedFiles+' 个</span>':'<span class="kv-v">'+(t?t.failedFiles:0)+' 个</span>')+'</div>'+
+        kvRow('OID 总数',t?t.totalOids.toLocaleString()+' 条':'—')+
+        kvRow('创建时间',t?t.createdAt.slice(5,16):'—')+
+        kvRow('结束时间',t&&t.finishedAt?t.finishedAt.slice(5,16):(state.running?'运行中':'—'))+
+      '</div></div>';
+}
+function kvRow(k,v){return '<div class="kv-row"><span class="kv-k">'+k+'</span><span class="kv-v" title="'+esc(v)+'">'+esc(v)+'</span></div>'}
+function onSourceInput(v){state.source=v;const clean=v.trim();state.srcMode=/\.(mib|txt|my)$/i.test(clean)?'file':'dir';const tag=document.querySelector('.mode-tag');if(tag)tag.textContent=state.srcMode==='file'?'文件 FILE':'目录 DIR'}
+function onNoHttp(v){state.noHTTP=v}
+function pickSource(kind){
+  const p=kind==='dir'?'D:\\mibs\\h3c-comware':'D:\\mibs\\vendor\\IF-MIB.mib';
+  state.source=p;state.srcMode=kind;renderAll();
+  toast('原型演示：已填入示例'+(kind==='dir'?'目录':'文件')+'路径（正式版弹系统选择框）');
+}
+function pickRecent(v){if(!v)return;state.source=v;state.srcMode=/\.(mib|txt)$/i.test(v)?'file':'dir';renderAll()}
+function clearSource(){if(state.running){toast('解析运行中，暂不清空源路径','warn');return}state.source='';renderAll();setTimeout(()=>{const i=document.getElementById('srcInput');if(i)i.focus()},0)}
+function reparseSource(){if(state.running){toast('已有解析任务正在运行','warn');return}startParse()}
+
+/* ================= 右栏：结果工作台 ================= */
+function rightHTML(){
+  const t=curTask();
+  const opts=TASKS.map(x=>'<option value="'+x.id+'" '+(t&&x.id===t.id?'selected':'')+'>#'+x.id+' · '+esc(shortPath(x.source))+'</option>').join('');
+  const rows=getFilteredRows();
+  const pages=Math.max(1,Math.ceil(rows.length/state.pageSize));
+  if(state.page>pages)state.page=pages;
+  const slice=rows.slice((state.page-1)*state.pageSize,state.page*state.pageSize);
+  const detailEntry=getSelectedEntry();
+  const footNote=state.lastExportPath?'最近导出：'+esc(state.lastExportPath):'数据源：本地 SQLite · 解析子进程 mib_service.py · 不改动原始 MIB 文件';
+
+  let bodyHtml='';
+  if(!t){
+    bodyHtml='<div class="table-box"><div class="empty-state"><b>尚未选择结果任务</b><span>在上方选择历史任务，或确认左侧路径后点击右下「开始解析」</span></div></div>';
+  }else if(state.viewMode==='table'){
+    bodyHtml='<div class="table-box">'+
+      '<div class="tbl-head"><span>对象名称</span><span>OID</span><span>数据类型</span><span>模块</span><span>描述</span></div>'+
+      '<div class="tbl-body">'+ (slice.length?slice.map(r=>{
+        const sel=r.oid===state.selectedOid;
+        return '<div class="tbl-row '+(sel?'selected':'')+'" onclick="selectRow(\''+r.oid+'\')" ondblclick="copyText(\''+r.oid+'\',\'OID \')">'+
+          '<span class="c-name" title="'+esc(r.name)+'">'+esc(r.name)+'</span><span class="c-oid" title="'+r.oid+'">'+r.oid+'</span>'+
+          '<span><span class="'+typeCls(r.type)+'">'+esc(r.type)+'</span></span><span class="c-oid" style="color:var(--ink-3)">'+esc(r.module)+'</span>'+
+          '<span class="c-desc" title="'+esc(r.desc)+'">'+esc(r.desc)+'</span></div>';
+      }).join(''):emptyTableHTML())+
+      '</div></div>'+
+      '<div class="pager-bar"><span>显示第 '+ (rows.length?(state.page-1)*state.pageSize+1:0) +'–'+Math.min(state.page*state.pageSize,rows.length)+' 条 · 每页 '+state.pageSize+' 条</span>'+
+      '<div class="pager-r"><button class="btn sm ghost" '+(state.page<=1?'disabled':'')+' onclick="turnPage(-1)">上一页</button><span class="mono" style="font-size:11px">第 '+state.page+' / '+pages+' 页</span><button class="btn sm ghost" '+(state.page>=pages?'disabled':'')+' onclick="turnPage(1)">下一页</button></div></div>';
+  }else{
+    bodyHtml=treeHTML();
+  }
+
+  const matchInfo=state.viewMode==='tree'&&state.search?'<div class="line-pager"><button onclick="stepMatch(-1)">‹</button><span>'+(getTreeMatches().length?state.matchIdx+1:0)+' / '+getTreeMatches().length+'</span><button onclick="stepMatch(1)">›</button></div>':'';
+
+  return '<div class="plate-hd"><span class="sec-idx">02</span><span class="plate-title">结果工作台</span><span class="plate-sub">TASK · OID · EXPORT</span><div class="sp"></div><span style="font-size:11px;color:var(--ink-3)">'+(state.running?'正在跟随当前解析任务 · ':'')+(t?'<span class="mono">任务 #'+t.id+'</span> · ':'')+(state.tab==='console'?'结果来自本地库':'')+'</span></div>'+
+    '<div class="plate-bd">'+
+      '<div class="mode-row"><div class="rocker"><button class="rk-opt '+(state.viewMode==='table'?'active':'')+'" onclick="setViewMode(\'table\')">OID 表格</button><button class="rk-opt '+(state.viewMode==='tree'?'active':'')+'" onclick="setViewMode(\'tree\')">OID 树</button></div>'+
+        '<span class="rk-note">'+(state.viewMode==='table'?'每行一条 OID 条目，点击展开下方详情':'智能合并单链数字弧，只在分叉与对象处展开')+'</span></div>'+
+      '<div class="payload-sec">'+
+        '<div class="ps-hd"><span class="ps-title">'+(state.viewMode==='table'?'OID 条目':'OID 前缀树')+'</span><span class="ps-cnt">'+(state.viewMode==='table'?'共 '+rows.length.toLocaleString()+' 条':(t?t.totalOids.toLocaleString()+' 条 OID':'点击节点查看详情'))+'</span>'+
+          '<div class="sp"></div>'+(state.viewMode==='tree'?'<button class="agg-btn '+(state.smartAgg?'on':'')+'" onclick="toggleSmartAgg()" title="开启后压缩单链数字前缀，减少层级"><span class="agg-dot"></span>智能聚合</button>':'')+
+          '<div class="search-wrap"><input class="ctl" placeholder="搜索 名称 / OID / 模块" value="'+esc(state.search)+'" oninput="onSearch(this.value)"><button class="search-clear" title="清除" onclick="onSearch(\'\')">×</button></div>'+matchInfo+
+          '<button class="btn sm" '+(t?'':'disabled')+' onclick="doExport(true)">导出 CSV</button><button class="btn sm" '+(t?'':'disabled')+' onclick="doExport(false)">导出 JSON</button></div>'+
+        bodyHtml+
+      '</div>'+
+      detailPanelHTML(detailEntry,t)+
+    '</div>'+
+    '<div class="merged-footer">'+
+      '<button class="btn ghost" style="height:34px" onclick="openModal(\'logs\')">解析日志'+(countErrLogs()?' <span class="mono" style="color:var(--err)">'+countErrLogs()+'</span>':'')+'</button>'+
+      '<button class="btn ghost" style="height:34px" onclick="openFilesModal(\'all\')">文件明细</button>'+
+      '<div class="foot-note" title="'+footNote+'">'+footNote+'</div>'+
+      (state.lastExportPath?'<button class="btn-txt" onclick="copyText(\''+esc(state.lastExportPath)+'\',\'导出路径\')">复制路径</button>':'')+
+      (state.running?'<button class="cta-main" disabled>解析中…</button><button class="cta-cancel" onclick="cancelParse()">取消解析</button>':'<button class="cta-main" onclick="startParse()">开始解析</button>')+
+    '</div>';
+}
+
+function emptyTableHTML(){
+  const msg=state.search?'没有匹配「'+esc(state.search)+'」的 OID':'该任务未提取到 OID 条目';
+  return '<div class="empty-state"><span>'+msg+'</span>'+(state.search?'<button class="btn sm" onclick="onSearch(\'\')">清除搜索</button>':'<span style="font-size:11px">可打开「文件明细」查看依赖缺失或语法报错原因</span>')+'</div>';
+}
+
+function getFilteredRows(){
+  const t=curTask();if(!t)return[];
+  const q=state.search.trim().toLowerCase();
+  if(!q)return t.rows;
+  return t.rows.filter(r=>r.name.toLowerCase().includes(q)||r.oid.toLowerCase().includes(q)||r.module.toLowerCase().includes(q));
+}
+function getSelectedEntry(){
+  const t=curTask();if(!t)return null;
+  return t.rows.find(r=>r.oid===state.selectedOid)||t.rows.find(r=>r.oid===state.treeSelected)||null;
+}
+function selectRow(oid){state.selectedOid=oid;state.treeSelected=oid;state.detailOpen=true;renderRight()}
+function onSelectTask(id){
+  const t=TASKS.find(x=>x.id===id);if(!t)return;
+  state.curTaskId=id;state.page=1;state.search='';state.matchIdx=0;
+  state.selectedOid=(t.rows.find(r=>r.name==='ifDescr')||t.rows[0]||{}).oid||'';
+  state.treeSelected=state.selectedOid;state.lastExportPath='';
+  // 同时刷新查询上下文（原型内即共享 state）
+  renderAll();
+}
+function turnPage(d){state.page+=d;renderRight()}
+function onSearch(v){
+  state.search=v;state.page=1;state.matchIdx=0;
+  if(state.viewMode==='tree'&&v.trim()){
+    const m=getTreeMatches();if(m.length){const first=m[0];expandAncestors(first.oid);state.treeSelected=first.oid;state.selectedOid=first.oid;}
+  }
+  renderRight();
+}
+
+function detailPanelHTML(e,t){
+  const open=state.detailOpen;
+  let inner='';
+  if(!open){
+    return '<div class="tune-bar" onclick="toggleDetail()"><span class="tune-arrow">▸</span><span style="font-weight:600">节点详情</span><span class="muted">'+(e?'点击展开 '+esc(e.name)+' 的值映射、索引与完整描述':'点击任意行或树节点展开')+'</span></div>';
+  }
+  if(!e){
+    inner='<div class="muted" style="font-size:11.5px">当前未选中 OID 条目。点击上方表格行或树中的具体对象节点即可查看完整详情。</div>';
+  }else{
+    const mapChips=e.map?Object.entries(e.map).map(([k,v])=>'<span class="seg-chip">'+esc(k)+' = '+esc(v)+'</span>').join(''):'<span class="muted" style="font-size:11px">无枚举值映射</span>';
+    inner='<div class="dp-top"><span class="dp-name">'+esc(e.name)+'</span><span class="dp-oid">'+e.oid+'</span><span class="'+typeCls(e.type)+'">'+esc(e.type)+'</span><span class="muted" style="font-size:11px">模块 '+esc(e.module)+' · '+esc(e.brand)+' · '+esc(e.deviceType)+'</span><div class="sp"></div>'+
+      '<button class="btn sm ghost" onclick="copyText(\''+e.oid+'\',\'OID \')">复制 OID</button><button class="btn sm ghost" onclick="copyText(\''+esc(e.name)+'\',\'名称 \')">复制名称</button>'+
+      '<button class="btn sm ghost" onclick="locateInTree(\''+e.oid+'\')">在树中定位</button><button class="btn sm ghost" onclick="viewInTable(\''+e.oid+'\')">表格中查看</button></div>'+
+      '<p class="dp-desc">'+esc(e.desc)+'</p>'+
+      '<div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><span class="dp-lab">值映射</span><div class="chips" style="flex:1">'+mapChips+'</div></div>'+
+      '<div style="display:flex;gap:10px;align-items:center"><span class="dp-lab">索引字段</span><span class="mono" style="font-size:11.5px">'+esc(e.index||'（标量对象，无索引）')+'</span></div>';
+  }
+  return '<div class="tune-bar open" onclick="toggleDetail()"><span class="tune-arrow">▸</span><span style="font-weight:600">节点详情</span><span class="muted">'+(e?esc(e.name)+' · 完整描述 / 枚举映射 / 索引字段':'未选中')+'</span></div>'+
+         '<div class="detail-panel" onclick="event.stopPropagation()">'+inner+'</div>';
+}
+function toggleDetail(){state.detailOpen=!state.detailOpen;renderRight()}
+function locateInTree(oid){
+  state.selectedOid=oid;state.treeSelected=oid;state.viewMode='tree';state.detailOpen=true;state.search='';state.matchIdx=0;
+  expandAncestors(oid);renderAll();
+  setTimeout(()=>{const el=document.querySelector('.tree-row.selected');if(el)el.scrollIntoView({block:'center'})},0);
+}
+function viewInTable(oid){state.viewMode='table';state.selectedOid=oid;state.detailOpen=true;renderAll()}
+
+/* ================= OID 前缀树 ================= */
+function buildTree(){
+  const t=curTask();if(!t)return[];
+  const root={seg:'',prefix:'',entry:null,children:new Map()};
+  for(const e of t.rows){
+    const segs=e.oid.split('.').filter(Boolean);let cur=root,p='';
+    for(const s of segs){p=p?p+'.'+s:s;let ch=cur.children.get(s);if(!ch){ch={seg:s,prefix:p,entry:null,children:new Map()};cur.children.set(s,ch)}cur=ch}
+    if(!cur.entry)cur.entry=e;
+  }
+  return root;
+}
+const KNOWN_ARCS={'1':'iso','1.3':'org','1.3.6':'dod','1.3.6.1':'internet','1.3.6.1.2':'mgmt','1.3.6.1.2.1':'mib-2','1.3.6.1.2.1.1':'system','1.3.6.1.2.1.2':'interfaces','1.3.6.1.2.1.2.2':'ifTable','1.3.6.1.2.1.2.2.1':'ifEntry','1.3.6.1.2.1.4':'ip','1.3.6.1.2.1.6':'tcp','1.3.6.1.2.1.7':'udp','1.3.6.1.2.1.47':'entityMIB','1.3.6.1.4':'private','1.3.6.1.4.1':'enterprises'};
+function nodeName(n){return n.entry?n.entry.name:(KNOWN_ARCS[n.prefix]||'')}
+function getDisplayFlat(){
+  const root=buildTree();const out=[];
+  function pushKids(map,depth){
+    const kids=[...map.values()].sort((a,b)=>Number(a.seg)-Number(b.seg));
+    for(const k of kids){
+      if(state.smartAgg){
+        // 智能聚合：压缩连续只有 1 个子节点且自身不是具体 OID 对象的中间数字弧
+        let cur=k,chain=0;const names=[];
+        while(cur.children.size===1 && !cur.entry){
+          if(nodeName(cur))names.push(nodeName(cur));
+          chain++;cur=[...cur.children.values()][0];
+        }
+        const nm=nodeName(cur);
+        const label=nm||(chain>0?names[names.length-1]||cur.seg:cur.seg);
+        const sub=(chain>0&&names.length?names.slice(0,-1).join('.')+(names.length>1?' · ':'')+'':'')+(chain>0?'聚合 '+(chain+1)+' 段':'');
+        out.push({node:cur,depth,kids:cur.children.size,label,sub,chainLen:chain+1});
+        if(cur.children.size&&state.expanded.has(cur.prefix))pushKids(cur.children,depth+1);
+      }else{
+        out.push({node:k,depth,kids:k.children.size,label:nodeName(k),sub:'',chainLen:1});
+        if(k.children.size&&state.expanded.has(k.prefix))pushKids(k.children,depth+1);
+      }
+    }
+  }
+  pushKids(root.children,0);return out;
+}
+function getTreeMatches(){
+  const q=state.search.trim().toLowerCase();if(!q)return[];
+  const seen=new Set(),res=[];
+  const t=curTask();if(!t)return[];
+  for(const r of t.rows){
+    if(r.name.toLowerCase().includes(q)||r.oid.toLowerCase().includes(q)||r.module.toLowerCase().includes(q)){
+      if(!seen.has(r.oid)){seen.add(r.oid);res.push(r)}
+    }
+  }
+  return res;
+}
+function expandAncestors(oid){
+  const parts=oid.split('.').filter(Boolean);let p='';
+  for(let i=0;i<parts.length;i++){p=p?p+'.'+parts[i]:parts[i];state.expanded.add(p)}
+}
+function toggleSmartAgg(){state.smartAgg=!state.smartAgg;expandAncestors(state.selectedOid||state.treeSelected||'1.3.6.1.2.1');renderRight()}
+function treeHTML(){
+  const flat=getDisplayFlat();
+  if(!flat.length)return '<div class="table-box"><div class="empty-state">当前任务暂无可用于构树的 OID</div></div>';
+  const matches=getTreeMatches();
+  const matchSet=new Set(matches.map(m=>m.oid));
+  let html='<div class="tree-box">';
+  for(const it of flat){
+    const n=it.node,exp=state.expanded.has(n.prefix);
+    const sel=state.treeSelected===n.prefix||state.selectedOid===n.prefix;
+    const isCurMatch=matches[state.matchIdx]&&matches[state.matchIdx].oid===n.prefix&&state.search;
+    html+='<div class="tree-row '+(sel?'selected ':'')+(isCurMatch?'match-active':'')+'" style="--d:'+it.depth+'" onclick="clickTreeNode(\''+n.prefix+'\','+(it.kids>0)+')">'+
+      (it.kids>0?'<button class="tw-btn" onclick="event.stopPropagation();toggleNode(\''+n.prefix+'\')">'+(exp?'▾':'▸')+'</button>':'<span style="width:18px"></span>')+
+      (state.smartAgg?'<span class="mono muted" style="font-size:10.5px;min-width:'+(n.prefix.split('.').length>4?108:56)+'px">'+esc(n.prefix)+'</span><span class="tw-name">'+esc(it.label)+'</span>'+
+        (it.chainLen>1?'<span class="meta-tag" style="font:10px var(--mono);color:var(--ink-3);background:var(--plate-2);border:1px solid var(--line);border-radius:3px;padding:0 5px;margin-left:6px">合并 '+it.chainLen+' 段</span>':'')+
+        (n.entry?'<span class="tw-detail">'+esc(n.entry.type)+'</span>':'')
+      :'<span class="tw-arc">'+esc(n.seg)+'</span><span class="tw-name">'+esc(it.label)+'</span><span class="tw-detail">'+n.prefix+(n.entry?' · '+esc(n.entry.type):'')+'</span>')+
+      '</div>';
+  }
+  return html+'</div><div class="pager-bar"><span>可见 '+flat.length+' 个节点 · '+(state.smartAgg?'智能聚合已开启（单链合并，原始数字弧见开关）':'原始数字弧逐段展示')+'</span><span class="mono">已选 '+(state.treeSelected||'—')+'</span></div>';
+}
+function toggleNode(prefix){if(state.expanded.has(prefix))state.expanded.delete(prefix);else state.expanded.add(prefix);renderRight()}
+function clickTreeNode(prefix,hasKids){
+  if(hasKids)toggleNode(prefix);
+  state.treeSelected=prefix;state.selectedOid=prefix;state.detailOpen=true;renderRight();
+}
+function stepMatch(d){
+  const m=getTreeMatches();if(!m.length){toast('没有匹配的节点','warn');return}
+  state.matchIdx=(state.matchIdx+d+m.length)%m.length;
+  const target=m[state.matchIdx];expandAncestors(target.oid);state.treeSelected=target.oid;state.selectedOid=target.oid;
+  renderRight();setTimeout(()=>{const el=document.querySelector('.tree-row.match-active');if(el)el.scrollIntoView({block:'center'})},0);
+}
+
+/* ================= 解析模拟（含进度、日志、取消） ================= */
+const SIM_FILES=['IF-MIB.mib','SNMPv2-MIB.mib','IP-MIB.mib','TCP-MIB.mib','UDP-MIB.mib','ENTITY-MIB.mib','RFC-1212.mib','HUAWEI-ENTITY-EXTENT-MIB.mib','HUAWEI-DEVICE-MIB.mib','H3C-INTERFACE-MIB.mib','BFD-STD-MIB.mib','LLDP-MIB.mib','RMON-MIB.mib','HUAWEI-3GPP-NB-MIB.txt'];
+function startParse(){
+  const clean=state.source.trim();
+  if(!clean){toast('请先填写要解析的目录或文件路径','err');const i=document.getElementById('srcInput');if(i){i.focus();i.style.borderColor='var(--err)'}return}
+  if(state.running){toast('已有解析任务正在运行','warn');return}
+  const newId=Math.max(...TASKS.map(t=>t.id),0)+1;
+  const isFile=/\.(mib|txt)$/i.test(clean);
+  const baseRows=makeRows(12,220);
+  const task={id:newId,source:clean,mode:isFile?'file':'dir',noHTTP:state.noHTTP,status:'running',successFiles:0,failedFiles:0,totalOids:0,createdAt:new Date().toLocaleString('zh-CN',{hour12:false}),finishedAt:'',duration:'',rows:[],files:[]};
+  TASKS.unshift(task);
+  state.curTaskId=newId;state.followRun=true;state.running=true;state.cancelFlag=false;
+  state.progressCur=0;state.progressTotal=SIM_FILES.length;state.page=1;state.viewMode='table';state.tab='console';
+  state.selectedOid='';state.detailOpen=false;state.lastExportPath='';
+  logLine('info','开始解析任务 #'+newId+'（'+task.mode+'）: '+clean+(state.noHTTP?' [--no-http]':''));
+  logLine('info','解释器: mib-parser\\.venv\\Scripts\\python.exe');
+  renderAll();
+
+  let step=0;const startT=Date.now();
+  state.timer=setInterval(()=>{
+    if(state.cancelFlag){finishSim(task,startT,true);return}
+    const fname=SIM_FILES[step%SIM_FILES.length];
+    const full=task.mode==='file'?task.source:task.source.replace(/[\\/]+$/,'')+'\\'+fname;
+    state.curFile=full;
+    logLine('info','开始解析: '+full+' '+fname.replace(/\.(mib|txt)$/i,''));
+    const willFail=(fname==='RFC-1212.mib'&&task.noHTTP)||fname==='HUAWEI-3GPP-NB-MIB.txt';
+    if(willFail){
+      task.failedFiles++;
+      task.files.push({name:fname,mod:fname==='RFC-1212.mib'?'RFC-1212':'UNKNOWN',status:'error',oids:0,err:seedFiles.find(s=>s.name===fname).err});
+      logLine('error','失败: '+fname+'  '+seedFiles.find(s=>s.name===fname).err.split('\n')[0]);
+    }else{
+      task.successFiles++;
+      const slice=baseRows.slice(task.rows.length,task.rows.length+14);
+      task.rows.push(...slice);task.totalOids=task.rows.length;
+      task.files.push({name:fname,mod:fname.replace(/\.(mib|txt)$/i,''),status:'success',oids:slice.length,err:''});
+      logLine('ok','完成: '+fname+'  提取 '+slice.length+' 条 OID');
+    }
+    state.progressCur=step+1;
+    if(state.curTaskId===newId&&state.selectedOid===''&&task.rows.length){state.selectedOid=task.rows[0].oid}
+    if(step+1>=SIM_FILES.length){finishSim(task,startT,false);return}
+    step++;renderRight();renderLeftOnly();
+  },380);
+}
+function finishSim(task,startT,cancelled){
+  if(state.timer){clearInterval(state.timer);state.timer=null}
+  state.running=false;state.curFile='';
+  const secs=((Date.now()-startT)/1000).toFixed(1);
+  task.duration=secs+'s';task.finishedAt=new Date().toLocaleString('zh-CN',{hour12:false});
+  if(cancelled){
+    task.status='cancelled';
+    logLine('warn','解析已取消：成功 '+task.successFiles+' 个文件，失败 '+task.failedFiles+' 个，OID 共 '+task.totalOids+' 条');
+    toast('解析已取消，已入库部分结果仍可查看','warn');
+  }else{
+    task.status='done';
+    logLine('ok','解析完成：成功 '+task.successFiles+' 个文件，失败 '+task.failedFiles+' 个，OID 共 '+task.totalOids+' 条');
+    toast('解析完成：'+task.successFiles+' 个文件成功，'+task.totalOids+' 条 OID'+(task.failedFiles?'（'+task.failedFiles+' 个文件失败）':''),task.failedFiles?'warn':'');
+  }
+  if(state.followRun&&state.curTaskId===task.id){state.viewMode='table';state.detailOpen=!!state.selectedOid}
+  renderAll();
+}
+function cancelParse(){
+  if(!state.running)return;
+  state.cancelFlag=true;
+  const t=curTask();
+  logLine('warn','已请求取消解析（正在停止 Python 子进程树）');
+  if(state.timer){clearInterval(state.timer);state.timer=null}
+  // 立即进入取消收尾，交互更直接
+  setTimeout(()=>{const nt=TASKS.find(x=>x.status==='running');if(nt)finishSim(nt,Date.now()-3100,true)},120);
+}
+function renderLeftOnly(){
+  const plates=document.querySelectorAll('.plate');
+  if(plates.length){plates[0].innerHTML=leftHTML();const si=document.getElementById('srcInput');if(si)si.value=state.source}
+}
+
+function doExport(csv){
+  const t=curTask();if(!t)return;
+  const cnt=getFilteredRows().length;
+  const stamp=new Date().toISOString().slice(0,19).replace(/[-T:]/g,'').replace(/(\d{8})(\d{6})/,'$1-$2');
+  const p='it-ops-tookits\\exports\\oid_task'+t.id+'_'+stamp+'.'+(csv?'csv':'json');
+  state.lastExportPath=p;
+  logLine('ok','已导出 '+cnt+' 条 OID → '+p);
+  toast('已导出 '+cnt+' 条 → '+p.split('\\').pop());
+  renderRight();
+}
+function countErrLogs(){return state.logs.filter(l=>l.lv==='error').length}
+
+/* ================= 历史任务列表 ================= */
+function historyHTML(){
+  const q=state.histFilter.toLowerCase();
+  const list=TASKS.filter(t=>!q||t.source.toLowerCase().includes(q)||('#'+t.id).includes(q));
+  return '<div class="list-panel"><div class="list-toolbar"><b style="font-size:13px">解析历史任务</b><span class="muted mono" style="font-size:11px">共 '+list.length+' 个任务 · 数据来自本地 parse_tasks 表</span><div class="sp"></div>'+
+    '<input class="ctl" style="width:260px" placeholder="按源路径或 #ID 过滤" value="'+esc(state.histFilter)+'" oninput="onHistFilter(this.value)">'+
+    '<button class="btn" onclick="setTab(\'console\')">返回解析台</button></div>'+
+    '<div style="overflow:auto;flex:1"><table class="prof-table"><colgroup><col style="width:90px"><col><col style="width:80px"><col style="width:110px"><col style="width:110px"><col style="width:100px"><col style="width:155px"><col style="width:240px"></colgroup>'+
+    '<thead><tr><th>任务</th><th>源路径</th><th>模式</th><th>状态</th><th>文件 成/败</th><th>OID 数</th><th>创建时间</th><th style="text-align:right">操作</th></tr></thead><tbody>'+
+    list.map(t=>'<tr><td class="mono prof-name">#'+t.id+'</td><td><div class="prof-sub" title="'+esc(t.source)+'">'+esc(t.source)+'</div></td><td class="mono muted">'+t.mode.toUpperCase()+'</td><td>'+statusBadge(t)+'</td><td class="mono">'+t.successFiles+' / <span style="color:'+(t.failedFiles?'var(--err)':'inherit')+'">'+t.failedFiles+'</span></td><td class="mono">'+t.totalOids+'</td><td class="mono muted" style="font-size:11px">'+esc(t.createdAt.slice(0,16))+'</td>'+
+      '<td><div style="display:flex;justify-content:flex-end;gap:6px"><button class="btn sm primary" onclick="loadTask('+t.id+',false)">查看结果</button><button class="btn sm" onclick="refillSource('+t.id+')">填入源路径</button>'+
+      (state.pendingDel===t.id?'<button class="btn sm" style="background:var(--err);color:#fff;border-color:var(--err)" onclick="deleteTask('+t.id+')">确认删除</button>':'<button class="btn sm danger-text" onclick="askDelete('+t.id+')">删除</button>')+'</div></td></tr>').join('')+
+    '</tbody></table></div></div>';
+}
+function onHistFilter(v){state.histFilter=v;const panel=document.querySelector('.list-panel');if(!panel)return;const pos=document.activeElement&&document.activeElement.value;renderWorkarea();const inp=document.querySelector('.list-toolbar input');if(inp){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)}}
+function askDelete(id){state.pendingDel=id;renderWorkarea();clearTimeout(askDelete._t);askDelete._t=setTimeout(()=>{if(state.pendingDel===id){state.pendingDel=null;if(state.tab==='history')renderWorkarea()}},3000)}
+function deleteTask(id){
+  const idx=TASKS.findIndex(t=>t.id===id);if(idx<0)return;
+  TASKS.splice(idx,1);state.pendingDel=null;
+  logLine('ok','任务 #'+id+' 已删除');
+  toast('任务 #'+id+' 已删除（含关联文件与 OID 记录）');
+  if(state.curTaskId===id){if(TASKS[0])loadTask(TASKS[0].id,false);else{state.curTaskId=0;renderAll()}}
+  else renderAll();
+}
+function refillSource(id){
+  const t=TASKS.find(x=>x.id===id);if(!t)return;
+  state.source=t.source;state.noHTTP=t.noHTTP;state.srcMode=t.mode;state.tab='console';renderAll();
+  toast('已填入任务 #'+id+' 的源路径，核对后点击「开始解析」');
+}
+
+/* ================= 弹层 ================= */
+function openModal(kind){state.modal=kind;renderModal()}
+function openFilesModal(filter){state.fileFilter=filter||'all';state.modal='files';renderModal()}
+function closeModal(){state.modal=null;const m=document.getElementById('modalRoot');m.hidden=true;m.innerHTML=''}
+function renderModal(){
+  const m=document.getElementById('modalRoot');
+  if(!state.modal){m.hidden=true;m.innerHTML='';return}
+  m.hidden=false;
+  if(state.modal==='logs'){
+    const lines=state.logs.filter(l=>state.logFilter==='all'||(state.logFilter==='error'?l.lv==='error':state.logFilter==='ok'?l.lv==='ok':l.lv==='info'));
+    m.innerHTML='<div class="modal-box"><div class="dr-hd"><span class="dr-title">解析日志</span><span class="dr-sub mono">缓冲 '+state.logs.length+' 行 · 按级别过滤</span><div class="sp"></div>'+
+      '<div class="seg-mini"><button class="'+(state.logFilter==='all'?'active':'')+'" onclick="setLogFilter(\'all\')">全部</button><button class="'+(state.logFilter==='info'?'active':'')+'" onclick="setLogFilter(\'info\')">过程</button><button class="'+(state.logFilter==='ok'?'active':'')+'" onclick="setLogFilter(\'ok\')">成功</button><button class="'+(state.logFilter==='error'?'active':'')+'" onclick="setLogFilter(\'error\')">错误</button></div>'+
+      '<button class="btn sm" onclick="copyText('+esc(JSON.stringify(state.logs.map(l=>l.t+' '+l.m).join('\n')))+',\'日志\')">复制日志</button><button class="btn sm" onclick="closeModal()">关闭 ESC</button></div>'+
+      '<div class="dr-body"><div class="log-console">'+lines.map(l=>'<div class="lg-'+l.lv+'">'+esc(l.t+'  '+l.m)+'</div>').join('')+'</div></div></div>';
+  }else if(state.modal==='files'){
+    const t=curTask();
+    const files=t?t.files:[];const okN=files.filter(f=>f.status==='success').length,errN=files.filter(f=>f.status==='error').length;
+    const list=files.filter(f=>state.fileFilter==='all'||(state.fileFilter==='error'?f.status==='error':f.status==='success'));
+    const sel=list.find((f,i)=>i===state.fileSelected)||list[0];
+    m.innerHTML='<div class="modal-box"><div class="dr-hd"><span class="dr-title">文件明细</span><span class="dr-sub mono">任务 #'+(t?t.id:'—')+' · parse_files</span><div class="sp"></div><button class="btn sm" onclick="closeModal()">关闭 ESC</button></div>'+
+      '<div class="dr-body"><div style="display:flex;gap:8px;align-items:center"><div class="seg-mini">'+
+        '<button class="'+(state.fileFilter==='all'?'active':'')+'" onclick="setFileFilter(\'all\')">全部 '+files.length+'</button><button class="'+(state.fileFilter==='success'?'active':'')+'" onclick="setFileFilter(\'success\')">成功 '+okN+'</button><button class="'+(state.fileFilter==='error'?'active':'')+'" onclick="setFileFilter(\'error\')">失败 '+errN+'</button></div>'+
+        '<span class="muted" style="font-size:11px">点击失败行查看完整错误原文</span></div>'+
+      (list.length?'<div style="border:1px solid var(--line);border-radius:5px;overflow:hidden;background:var(--card)"><table class="prof-table"><thead><tr><th>文件名</th><th>模块</th><th style="width:85px">状态</th><th style="width:85px">OID 数</th><th>摘要</th></tr></thead><tbody>'+
+        list.map((f,i)=>'<tr style="cursor:pointer" onclick="selectFileRow('+i+')"><td class="mono" style="font-weight:600">'+esc(f.name)+'</td><td class="mono muted" style="font-size:11px">'+esc(f.mod)+'</td><td>'+(f.status==='error'?'<span class="stamp err">失败</span>':f.status==='parsing'?'<span class="stamp warn">解析中</span>':'<span class="stamp">成功</span>')+'</td><td class="mono">'+f.oids+'</td><td class="c-desc">'+esc(f.err?f.err.split('\n')[0]:'提取成功，无报错')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="honesty-box">当前筛选条件下没有文件记录。</div>')+
+      (sel&&sel.err?'<div class="file-err-box">'+esc(sel.err)+'</div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sm" onclick="copyText('+esc(JSON.stringify(sel.err))+',\'错误信息\')">复制错误信息</button><button class="btn sm" onclick="openModal(\'logs\');state.logFilter=\'error\';renderModal()">在日志中查看</button></div>':'<div class="honesty-box">提示：离线模式（--no-http）下，私有 MIB 依赖的外部模块若不在本地目录中，会被直接记为失败而不联网下载。点击上方「失败」筛选可集中查看。</div>')+
+      '</div></div>';
+  }else if(state.modal==='python'){
+    m.innerHTML='<div class="modal-box md"><div class="dr-hd"><span class="dr-title">Python 运行环境</span><span class="dr-sub">MIB 解析子进程依赖</span><div class="sp"></div><button class="btn sm" onclick="closeModal()">关闭</button></div>'+
+      '<div class="dr-body"><div class="honesty-box" style="background:var(--card)"><div style="display:flex;align-items:center;gap:8px;margin-bottom:7px"><b>Python 解释器</b><span class="stamp">可用</span></div><div class="mono" style="font-size:11.5px">mib-parser\\.venv\\Scripts\\python.exe</div><div class="muted mono" style="font-size:11px;margin-top:4px">Python 3.12 · 由设置页 python_path 配置，留空时自动探测项目 .venv</div></div>'+
+      '<div class="honesty-box" style="background:var(--card)"><div style="display:flex;align-items:center;gap:8px;margin-bottom:7px"><b>解析服务脚本 mib_service.py</b><span class="stamp">存在</span></div><div class="mono" style="font-size:11.5px">'+esc('it-ops-tookits\\python\\mib_service.py')+'</div><div class="muted" style="font-size:11px;margin-top:4px">以 --no-http 启动时透传 --no-http 参数给后端解析器；子进程异常退出码非 0 会原样展示 stderr 尾部。</div></div>'+
+      '<div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" onclick="closeModal();toast(\'原型演示：正式版将切换到全局「设置」页修改 Python 路径\')">前往设置修改路径</button></div></div></div>';
+  }
+}
+function setLogFilter(f){state.logFilter=f;renderModal()}
+function setFileFilter(f){state.fileFilter=f;state.fileSelected=0;renderModal()}
+function selectFileRow(i){state.fileSelected=i;renderModal()}
+
+/* ================= 渲染与快捷键 ================= */
+function renderTopAndWork(){
+  renderTopbar();
+  const wa=document.getElementById('workarea');
+  wa.innerHTML=state.tab==='history'?historyHTML():'<div class="bench-grid"><div class="plate" id="leftPlate">'+leftHTML()+'</div><div class="plate" id="rightPlate">'+rightHTML()+'</div></div>';
+}
+function renderWorkarea(){renderTopAndWork()}
+function renderAll(){renderTopAndWork()}
+function renderRight(){const p=document.getElementById('rightPlate');if(p)p.innerHTML=rightHTML()}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')closeModal();
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'){e.preventDefault();if(state.tab!=='console')setTab('console');setTimeout(()=>{const i=document.querySelector('.search-wrap input');if(i)i.focus()},0)}
+});
+renderAll();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+SEL Information
+Version : 2.0
+Entries : 4
+Free Space : 814 bytes
+Percent Used : 1%
+Overflow : false

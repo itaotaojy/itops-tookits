@@ -1,0 +1,12 @@
+{
+  "failures": [],
+  "runtimeErrors": [],
+  "consoleErrors": [],
+  "checkedAt": "2026-12-24T15:40:23.532Z",
+  "metrics": {
+    "initialVisibleControls": 12,
+    "cards": 3,
+    "collapsedLogHeight": 36,
+    "totalDomFieldKeys": 27
+  }
+}

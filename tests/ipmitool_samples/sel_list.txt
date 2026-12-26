@@ -1,0 +1,4 @@
+   1 | 12/22/2026 | 10:00:01 | Power Supply #0x51 | Power Supply AC lost | Asserted
+   2 | 12/22/2026 | 10:01:11 | Power Supply #0x51 | Power Supply AC restored | Deasserted
+   3 | 12/22/2026 | 10:05:00 | CPU0 Temp | Temperature #0x01 Upper Critical going high | Asserted
+   4 | Pre-Init   | 10:06:30 | Fan 2 | Fan #0x02 Lower Critical going low | Asserted

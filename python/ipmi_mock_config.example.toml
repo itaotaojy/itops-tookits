@@ -1,0 +1,51 @@
+# IPMI Mock（ipmi_mock.py）配置示例
+# 用法：python ipmi_mock.py --config ipmi_mock_config.example.toml --ndjson --root <项目根>
+# 说明：v1 不做 RMCP+/IPMI-over-LAN 协议仿真；数据通过导出文件 + syslog 告警联动 + NDJSON 快照流输出。
+
+[sim]
+tick = 1.0                         # 刷新周期（秒）
+seed = 42                          # random 种子（-1 = 不固定；固定后两次运行结果可复现）
+export_dir = "exports/ipmi-mock"   # 相对项目根（--root）；写 sdr.csv 与 sensors.json
+export_csv = true                  # sdr.csv，列序与 `ipmitool sensor list` 一致
+export_json = true                 # sensors.json，结构化快照
+
+[syslog]
+enabled = true                     # 越限/恢复（状态迁移）时转发 syslog
+host = "127.0.0.1"
+port = 514                         # 可改为 1514 等非特权端口配合 syslog_test.py 验证
+transport = "udp"                  # udp | tcp
+facility = 23                      # local7
+severity = 3                       # err（告警默认严重级）
+
+[[sensors]]
+name = "CPU0 Temp"
+type = "temperature"
+units = "degrees C"
+value = 45                         # 初值（alert-toggle 时作为「正常值」）
+strategy = "sine"                  # fixed | increment | random | sine | alert-toggle
+step = 1                           # increment 步长 / alert-toggle 切换周期（tick 数）
+range = [38, 62]                   # random 取值域 / sine 振幅区间 / increment 回卷上界
+thresholds = { warn = 60, crit = 65 }
+alert_hysteresis = 2               # 恢复迟滞：回到 warn-2 以下才算恢复 ok
+
+[[sensors]]
+name = "Fan 1"
+type = "fan"
+units = "RPM"
+value = 5200
+strategy = "sine"
+step = 1
+range = [4800, 6100]
+thresholds = {}
+alert_hysteresis = 0
+
+[[sensors]]
+name = "PSU1 Temp"
+type = "temperature"
+units = "degrees C"
+value = 40
+strategy = "alert-toggle"
+step = 5                           # 每 5 个 tick 在 40 与 71（crit+1）之间切换
+range = [30, 60]
+thresholds = { warn = 55, crit = 70 }
+alert_hysteresis = 2

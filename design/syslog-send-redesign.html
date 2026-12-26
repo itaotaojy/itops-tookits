@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Syslog 发送 · 重设计原型</title>
+<style>
+  :root{
+    --canvas:#f2f4f9; --surface:#ffffff; --alt:#f7f9fc; --inset:#f5f7fb;
+    --border:#d9e0ec; --border-strong:#b4c1d4; --divider:#e8edf4;
+    --hover:#e9eef6; --pressed:#dce4f0;
+    --text:#0f172a; --text2:#3d4a61; --muted:#64748b; --faint:#8a97ad;
+    --accent:#3b6ef6; --accent-h:#2f5fe3; --accent-soft:rgba(59,110,246,.10);
+    --accent-text:#1f4fd0; --on-accent:#fff;
+    --danger:#dc2626; --danger-soft:rgba(220,38,38,.08);
+    --ok:#10b981; --warn:#d97706;
+    --radius:10px; --radius-sm:8px;
+    --shadow:0 1px 2px rgba(15,23,42,.06), 0 8px 24px rgba(15,23,42,.06);
+    --mono:"Cascadia Code","SFMono-Regular",Consolas,"JetBrains Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--canvas);color:var(--text);
+    font-family:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,-apple-system,sans-serif;
+    font-size:13px;-webkit-font-smoothing:antialiased}
+  button{font-family:inherit}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#cdd6e4;border-radius:8px;border:2px solid transparent;background-clip:content-box}
+  ::-webkit-scrollbar-thumb:hover{background:#b4c1d4;border:2px solid transparent;background-clip:content-box}
+
+  .app{display:flex;height:100vh;overflow:hidden}
+
+  /* ============ 侧栏（简化，仅还原上下文） ============ */
+  .side{width:226px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);
+    display:flex;flex-direction:column;padding:14px 10px 12px}
+  .brand{display:flex;align-items:center;gap:10px;padding:2px 6px 14px}
+  .brand .logo{width:28px;height:28px;display:grid;place-items:center;color:var(--accent)}
+  .brand .logo svg{width:24px;height:24px}
+  .brand b{font-size:14.5px}
+  .brand small{display:block;font-size:10.5px;color:var(--faint);margin-top:1px}
+  .navgroup{font-size:11px;color:var(--faint);padding:12px 8px 4px}
+  .navitem{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;color:var(--text2);
+    font-size:13px;font-weight:500;margin-bottom:1px}
+  .navitem .ic{width:15px;text-align:center;opacity:.7}
+  .navitem.active{background:var(--accent-soft);color:var(--accent-text)}
+  .nav-spacer{flex:1}
+  .nav-settings{display:flex;gap:8px;align-items:center;padding:7px 10px;color:var(--muted);font-size:13px}
+
+  /* ============ 主区 ============ */
+  .main{flex:1;display:flex;flex-direction:column;min-width:0}
+  .topbar{display:flex;align-items:center;gap:12px;padding:12px 22px;background:var(--canvas);
+    border-bottom:1px solid transparent}
+  .back{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:8px;border:0;
+    background:var(--hover);color:var(--muted);cursor:pointer;font-size:13px}
+  .back:hover{background:var(--pressed);color:var(--text)}
+  .topbar h1{font-size:17px;margin:0;font-weight:700}
+  .status-pill{font-size:11.5px;color:var(--muted);background:var(--surface-alt);border:1px solid var(--border);
+    padding:3px 10px;border-radius:999px}
+  .top-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;cursor:pointer;
+    border:1px solid var(--border);background:var(--surface);color:var(--text2);font-size:13px;font-weight:500;
+    transition:.12s}
+  .btn:hover{background:var(--hover);border-color:var(--border-strong)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{background:var(--accent-h);border-color:var(--accent-h)}
+  .btn.danger{color:var(--danger)}
+  .btn.danger:hover{background:var(--danger-soft);border-color:rgba(220,38,38,.3)}
+  .btn.ghost{border-color:transparent;background:transparent}
+  .btn.ghost:hover{background:var(--hover)}
+  .btn.sm{padding:4px 10px;font-size:12px}
+
+  .scroll{flex:1;overflow:auto;padding:4px 22px 28px}
+  .wrap{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:16px 18px}
+  .card-h{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+  .card-h .no{width:22px;height:22px;border-radius:7px;background:var(--accent-soft);color:var(--accent-text);
+    display:grid;place-items:center;font-size:12px;font-weight:700;flex-shrink:0}
+  .card-h h2{font-size:14.5px;margin:0;font-weight:700}
+  .card-h .sub{font-size:12px;color:var(--muted)}
+  .card-h .right{margin-left:auto;display:flex;gap:8px;align-items:center}
+  .card-desc{font-size:12px;color:var(--muted);margin:2px 0 14px 32px}
+
+  /* 名称第一行 */
+  .name-card{display:flex;align-items:center;gap:14px;padding:14px 18px}
+  .name-card .lab{font-size:13px;font-weight:600;color:var(--text2);white-space:nowrap}
+  .name-card input{flex:1;font-size:15px;font-weight:600;padding:9px 12px}
+  .name-card .hint{font-size:11.5px;color:var(--faint);white-space:nowrap}
+
+  label.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+  label.fld > span{font-size:12px;color:var(--muted);font-weight:500}
+  input[type=text],input:not([type]),select,textarea{
+    width:100%;border:1px solid var(--border);border-radius:var(--radius-sm);background:#fff;
+    padding:8px 11px;font-size:13px;color:var(--text);outline:none;font-family:inherit;transition:.12s}
+  textarea{font-family:var(--mono);font-size:12px;line-height:1.7;resize:vertical}
+  input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,110,246,.14)}
+  .example{font-size:11px;color:var(--faint);line-height:1.4}
+  .example b{color:var(--muted);font-weight:500}
+  .grid{display:grid;gap:12px 14px}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  .mt12{margin-top:12px}
+
+  /* 分段控件 */
+  .seg{display:inline-flex;background:var(--inset);border:1px solid var(--border);border-radius:9px;padding:3px;gap:2px}
+  .seg button{border:0;background:transparent;padding:6px 16px;border-radius:7px;font-size:12.5px;font-weight:600;
+    color:var(--muted);cursor:pointer}
+  .seg button.on{background:#fff;color:var(--accent-text);box-shadow:0 1px 3px rgba(15,23,42,.12)}
+
+  .pri-badge{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;
+    background:var(--inset);border:1px solid var(--border);border-radius:999px;padding:5px 12px;color:var(--text2)}
+  .pri-badge b{color:var(--accent-text)}
+  .pri-badge code{color:var(--warn);font-weight:700}
+
+  /* 报文结构条 */
+  .struct{margin-top:14px;background:var(--inset);border:1px solid var(--divider);border-radius:var(--radius-sm);
+    padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-family:var(--mono);font-size:11.5px;line-height:1.9}
+  .tok{padding:1px 7px;border-radius:6px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+  .tok .k{opacity:.55;margin-right:4px;font-size:10px}
+  .t-pri{background:rgba(217,119,6,.14);color:#b45309}
+  .t-ver{background:#e2e8f0;color:#475569}
+  .t-ts{background:#e2e8f0;color:#475569}
+  .t-host{background:rgba(59,110,246,.12);color:var(--accent-text)}
+  .t-app{background:rgba(124,58,237,.12);color:#6d28d9}
+  .t-proc{background:rgba(8,145,178,.12);color:#0e7490}
+  .t-mid{background:#e2e8f0;color:#64748b}
+  .t-sd{background:#e2e8f0;color:#64748b}
+  .t-bom{background:rgba(220,38,38,.14);color:var(--danger);font-weight:700}
+  .t-msg{background:rgba(16,185,129,.12);color:#047857;max-width:420px}
+  .struct .sep{color:var(--faint)}
+
+  .live{margin-top:10px;border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:8px;
+    background:#0f172a;color:#dbe4f0;padding:10px 12px;font-family:var(--mono);font-size:11.5px;line-height:1.7;
+    white-space:pre-wrap;word-break:break-all;max-height:120px;overflow:auto}
+  .live .cap{color:#7c8aa5;font-family:inherit;font-size:10.5px;display:block;margin-bottom:4px}
+
+  /* 变量 chips / 预设 */
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{border:1px solid var(--border);background:var(--surface);color:var(--accent-text);border-radius:7px;
+    padding:2px 9px;font-size:11px;font-family:var(--mono);cursor:pointer}
+  .chip:hover{background:var(--accent-soft);border-color:rgba(59,110,246,.35)}
+  .varg-label{font-size:10.5px;color:var(--faint);margin:8px 0 4px}
+  .preview-box{background:var(--inset);border:1px solid var(--divider);border-radius:8px;padding:8px 11px;margin-top:10px}
+  .preview-box .cap{font-size:10.5px;color:var(--faint);margin-bottom:3px}
+  .preview-box .body{font-size:11.5px;color:var(--text2);line-height:1.6;word-break:break-all}
+
+  details.adv{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+  details.adv summary{cursor:pointer;padding:13px 18px;font-weight:600;font-size:13px;color:var(--text2);list-style:none;
+    display:flex;align-items:center;gap:8px}
+  details.adv summary::-webkit-details-marker{display:none}
+  details.adv summary .arrow{transition:.15s;color:var(--faint)}
+  details.adv[open] summary .arrow{transform:rotate(90deg)}
+  details.adv .adv-body{padding:2px 18px 16px;border-top:1px solid var(--divider)}
+
+  .switch-row{display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--text2)}
+  .switch{width:34px;height:19px;border-radius:999px;background:#cbd5e1;position:relative;cursor:pointer;transition:.15s;flex-shrink:0}
+  .switch::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fff;transition:.15s;
+    box-shadow:0 1px 2px rgba(0,0,0,.2)}
+  .switch.on{background:var(--accent)}
+  .switch.on::after{left:17px}
+
+  /* ============ 预览弹窗 ============ */
+  .mask{position:fixed;inset:0;background:rgba(15,23,42,.42);display:none;align-items:center;justify-content:center;z-index:50}
+  .mask.show{display:flex}
+  .modal{width:min(1100px,94vw);height:86vh;background:var(--surface);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.3);
+    display:flex;flex-direction:column;overflow:hidden}
+  .modal-h{display:flex;align-items:center;gap:12px;padding:15px 20px;border-bottom:1px solid var(--border)}
+  .modal-h h3{margin:0;font-size:15px}
+  .modal-h .sub{font-size:11.5px;color:var(--muted)}
+  .modal-b{flex:1;overflow:auto;padding:14px 20px;background:var(--canvas)}
+  .modal-f{padding:12px 20px;border-top:1px solid var(--border);display:flex;gap:10px;align-items:center;background:var(--surface)}
+  .sum-chips{display:flex;gap:8px;flex-wrap:wrap}
+  .sum-chips span{font-size:11.5px;background:var(--inset);border:1px solid var(--border);border-radius:999px;padding:3px 11px;color:var(--text2)}
+  .sum-chips b{color:var(--text)}
+  .msg{background:var(--surface);border:1px solid var(--border);border-radius:9px;margin-bottom:9px;overflow:hidden}
+  .msg-h{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--divider);background:var(--alt)}
+  .msg-h .seq{font-family:var(--mono);font-size:11px;color:var(--faint)}
+  .sev{font-size:10.5px;font-weight:700;padding:1px 8px;border-radius:999px}
+  .sev-err{background:rgba(220,38,38,.1);color:var(--danger)}
+  .sev-warn{background:rgba(217,119,6,.12);color:#b45309}
+  .sev-info{background:rgba(59,110,246,.1);color:var(--accent-text)}
+  .msg-h .len{margin-left:auto;font-size:10.5px;color:var(--faint);font-family:var(--mono)}
+  .msg pre{margin:0;padding:9px 12px;font-family:var(--mono);font-size:11.5px;line-height:1.65;white-space:pre-wrap;
+    word-break:break-all;color:var(--text2)}
+  .toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(20px);background:#0f172a;color:#fff;
+    padding:9px 18px;border-radius:999px;font-size:12.5px;opacity:0;pointer-events:none;transition:.2s;z-index:80}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .only3164{display:none}
+  body[data-fmt="rfc3164"] .only5424{display:none}
+  body[data-fmt="rfc3164"] .only3164{display:flex}
+  body[data-fmt="raw"] .only-head{display:none}
+  body[data-fmt="custom"] .only3164{display:none}
+  #customBox{display:none}
+  body[data-fmt="custom"] #customBox{display:block}
+  .fmt-select{min-width:210px;font-weight:600;cursor:pointer}
+  .struct .lit{color:var(--faint);white-space:pre;font-size:11.5px;align-self:center}
+  .pri-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+  .skel-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .skel-row .lab{font-size:10.5px;color:var(--faint)}
+  .raw-note{display:none;background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.25);
+    color:#047857;border-radius:8px;padding:9px 12px;font-size:12px;line-height:1.6;margin-bottom:12px}
+  body[data-fmt="raw"] .raw-note{display:block}
+  body[data-fmt="raw"] #structBar{display:none}
+
+  /* 停止方式 */
+  .only-count,.only-duration,.only-fixed{display:none}
+  body[data-stop="count"] .only-count{display:flex}
+  body[data-stop="duration"] .only-duration{display:flex}
+  body[data-ts="fixed"] .only-fixed{display:flex}
+  .pace-hint{font-size:11.5px;color:var(--muted);margin-top:10px}
+  .pace-hint b{color:var(--accent-text)}
+  .pace-hint.warn{color:var(--danger)}
+
+  /* 异常测试 / 仿真 */
+  .adv-sep{height:1px;background:var(--divider);margin:16px 0}
+  .switch-row .example{margin-top:2px}
+  input[type=range]{width:100%;accent-color:var(--accent);padding:0}
+  .fld b.pct{color:var(--accent-text);font-weight:700}
+  .soon-tag{font-size:10px;font-weight:700;color:#b45309;background:rgba(217,119,6,.12);
+    border-radius:5px;padding:1px 6px;margin-left:6px}
+
+  /* 导入弹窗 */
+  .import-text{min-height:170px;font-family:var(--mono);font-size:11.5px;line-height:1.6}
+  .import-summary{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 16px;font-size:12px}
+  .import-summary div{color:var(--muted)}
+  .import-summary b{color:var(--text);font-family:var(--mono);font-weight:600}
+  .import-ok{border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.06)}
+  .import-bad{border-color:rgba(220,38,38,.35);background:var(--danger-soft)}
+
+  /* 导入分析报告 */
+  .ana-badges{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:4px}
+  .ana-badge{font-size:11px;font-weight:700;border-radius:999px;padding:3px 11px;white-space:nowrap}
+  .ab-blue{background:var(--accent-soft);color:var(--accent-text)}
+  .ab-green{background:rgba(16,185,129,.13);color:#047857}
+  .ab-purple{background:rgba(124,58,237,.12);color:#6d28d9}
+  .ab-gray{background:var(--inset);color:var(--muted);border:1px solid var(--border)}
+  .ana-sec-title{font-size:10.5px;font-weight:700;color:var(--faint);letter-spacing:.05em;
+    text-transform:uppercase;margin:12px 0 5px}
+  .ana-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px;font-size:11.5px}
+  .ana-grid .it{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ana-grid b{color:var(--text);font-family:var(--mono);font-weight:600;margin-left:4px}
+  .kv-table{max-height:172px;overflow:auto;border:1px solid var(--divider);border-radius:8px;margin-top:4px}
+  .kv-row{display:grid;grid-template-columns:168px minmax(0,1fr);gap:10px;padding:4px 10px;
+    border-bottom:1px solid var(--divider);font-size:11px;line-height:1.5}
+  .kv-row:last-child{border-bottom:0}
+  .kv-row:nth-child(odd){background:var(--alt)}
+  .kv-k{color:var(--accent-text);font-family:var(--mono);font-weight:600;word-break:break-all}
+  .kv-v{color:var(--text2);font-family:var(--mono);word-break:break-all;white-space:pre-wrap}
+  .ana-warn{display:flex;gap:8px;align-items:flex-start;font-size:11.5px;line-height:1.6;
+    padding:7px 11px;border-radius:8px;margin-top:7px}
+  .ana-warn .ic{flex-shrink:0}
+  .aw-warn{background:rgba(217,119,6,.1);color:#92400e}
+  .aw-info{background:var(--accent-soft);color:var(--accent-text)}
+  .aw-ok{background:rgba(16,185,129,.09);color:#047857}
+  .ana-more{font-size:11px;color:var(--faint);margin-top:5px}
+
+  /* 内联示例填充卡 */
+  .sample-card{border:1px dashed var(--border-strong);background:var(--alt);
+    box-shadow:none}
+  .sample-card .card-h h2{font-size:13.5px}
+  .optional-tag{font-size:10.5px;color:var(--faint);border:1px solid var(--border);
+    background:var(--surface);border-radius:999px;padding:1px 9px;font-weight:500}
+  .sample-card textarea{background:var(--surface);min-height:72px}
+  .kv-details{margin-top:8px}
+  .kv-details>summary{cursor:pointer;list-style:none;font-size:11.5px;font-weight:600;
+    color:var(--accent-text);user-select:none}
+  .kv-details>summary::-webkit-details-marker{display:none}
+  .kv-details>summary::before{content:"▸ ";color:var(--faint)}
+  .kv-details[open]>summary::before{content:"▾ "}
+  .fill-done{display:none;align-items:center;gap:7px;font-size:12px;font-weight:600;
+    color:#047857;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.28);
+    border-radius:8px;padding:7px 11px;margin-top:10px}
+  .fill-done.show{display:flex}
+</style>
+</head>
+<body data-fmt="rfc5424" data-stop="continuous" data-ts="now">
+<div class="app">
+  <!-- 侧栏 -->
+  <aside class="side">
+    <div class="brand">
+      <span class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 11c0-3.5 2-6 4.5-6 .8 0 1.4.3 1.5.8.1-.5.7-.8 1.5-.8C15 5 17 7.5 17 11l1.5 2.5c.4.7-.1 1.5-.9 1.5H6.4c-.8 0-1.3-.8-.9-1.5L7 11"/><path d="M8 15v3M15 15v3"/><circle cx="9.5" cy="10" r=".6" fill="currentColor"/><circle cx="14.5" cy="10" r=".6" fill="currentColor"/>
+        </svg>
+      </span>
+      <div><b>IT Ops Toolkit</b><small>IT 运维工具箱 v1.0.0</small></div>
+    </div>
+    <div class="navgroup">模拟服务</div>
+    <div class="navitem"><span class="ic">🐝</span>SNMP Mock</div>
+    <div class="navitem active"><span class="ic">➤</span>Syslog 发送</div>
+    <div class="navitem"><span class="ic">▣</span>IPMI Mock</div>
+    <div class="navitem"><span class="ic">↓</span>Syslog 接收</div>
+    <div class="nav-spacer"></div>
+    <div class="nav-settings">⚙ 设置</div>
+  </aside>
+
+  <!-- 主区 -->
+  <main class="main">
+    <div class="topbar">
+      <button class="back">← 返回列表</button>
+      <h1>编辑配置</h1>
+      <span class="status-pill">未运行</span>
+      <div class="top-actions">
+        <button class="btn">自检</button>
+        <button class="btn danger">停止</button>
+        <button class="btn primary">开始发送</button>
+      </div>
+    </div>
+
+    <div class="scroll">
+      <div class="wrap">
+
+        <!-- ① 配置名称第一行 -->
+        <div class="card name-card">
+          <span class="lab">配置名称</span>
+          <input id="cfgName" type="text" value="出口防火墙-DNS日志" placeholder="给这套发送配置起个名字，如：核心交换机-Down告警" />
+          <span class="hint">保存后可在列表中再次编辑 / 启动</span>
+        </div>
+
+        <!-- 快速填充：粘贴现场示例报文 -->
+        <section class="card sample-card">
+          <div class="card-h">
+            <h2 style="font-size:13.5px">用一条真实报文自动填充</h2>
+            <span class="optional-tag">可选 · 仅本地解析，不会发送</span>
+            <div class="right">
+              <button class="btn sm" id="sampleClear" type="button">清空</button>
+              <button class="btn primary sm" id="importApply">解析并填充</button>
+            </div>
+          </div>
+          <textarea id="importText" class="import-text" spellcheck="false"
+            placeholder="把设备或抓包里的一整行日志贴到这里，例如 &lt;134&gt;1 2024-… 出口防火墙 9828 - - devid=&quot;3&quot; …；也可以只贴消息正文（键值对 / JSON / CEF）。"></textarea>
+          <div id="importResult" style="display:none;margin-top:10px"></div>
+          <div class="fill-done" id="fillDone">✓ 已填充到下方表单，可继续调整或直接预览报文。</div>
+        </section>
+
+        <!-- ② 发送目标 -->
+        <section class="card">
+          <div class="card-h"><span class="no">1</span><h2>发送目标</h2>
+            <span class="sub">日志接收服务器地址与协议</span></div>
+          <div class="grid g3 mt12">
+            <label class="fld"><span>目标地址</span><input id="host" value="203.0.113.9" placeholder="IP 或域名" /></label>
+            <label class="fld"><span>端口</span><input id="port" value="1514" />
+              <span class="example">建议 1514；514 为特权端口</span></label>
+            <label class="fld"><span>传输协议</span>
+              <select id="proto"><option>udp</option><option>tcp</option><option>tls</option></select></label>
+          </div>
+        </section>
+
+        <!-- ③ 报文格式与头部字段 -->
+        <section class="card">
+          <div class="card-h">
+            <span class="no">2</span><h2>报文格式与来源信息</h2>
+            <div class="right">
+              <select id="fmt" class="fmt-select">
+                <optgroup label="标准 Syslog">
+                  <option value="rfc5424">RFC 5424（新版，含 PID / SD）</option>
+                  <option value="rfc3164">RFC 3164（传统 BSD）</option>
+                </optgroup>
+                <optgroup label="无封装">
+                  <option value="raw">Raw 纯正文（不加 syslog 头）</option>
+                </optgroup>
+                <optgroup label="自定义">
+                  <option value="custom">整行模板（厂商私有格式）</option>
+                </optgroup>
+              </select>
+            </div>
+          </div>
+          <p class="card-desc" id="fmtDesc">不同格式的字段不同，只需填写设备真实值；时间戳与 PRI 由程序自动生成。下方彩条即报文实际排列顺序。</p>
+
+          <div class="raw-note">Raw 模式不添加 <b>&lt;PRI&gt;</b>、时间戳和主机名等 syslog 头，实际发送内容就是下方“消息内容”里的正文（可含变量），适合自定义采集端口、TCP 透传或调试。</div>
+
+          <div class="only-head pri-row">
+            <span class="pri-badge">PRI = Facility × 8 + Severity = <b id="priCalc">16×8+6</b> = <code id="priVal">134</code></span>
+            <span class="example" id="priMean">对应 &lt;134&gt;，local0 · info</span>
+          </div>
+
+          <!-- 结构组成条 -->
+          <div class="struct" id="structBar"></div>
+
+          <!-- 自定义整行模板 -->
+          <div id="customBox" class="mt12">
+            <label class="fld"><span>整行报文模板</span>
+              <textarea id="customTpl" style="min-height:60px" spellcheck="false"></textarea>
+              <span class="example">用占位符自由编排一整行；<b>{body}</b> 引用下方“消息内容”选中的正文，头部字段取下方填写值。</span>
+            </label>
+            <div class="varg-label">头部占位符（点击插入）</div>
+            <div class="chips" id="headChips">
+              <button type="button" class="chip">{pri}</button>
+              <button type="button" class="chip">{ts}</button>
+              <button type="button" class="chip">{ts3164}</button>
+              <button type="button" class="chip">{hostname}</button>
+              <button type="button" class="chip">{app}</button>
+              <button type="button" class="chip">{procid}</button>
+              <button type="button" class="chip">{msgid}</button>
+              <button type="button" class="chip">{sd}</button>
+              <button type="button" class="chip">{body}</button>
+            </div>
+            <div class="skel-row">
+              <span class="lab">快速填入骨架：</span>
+              <button type="button" class="btn sm" data-skel="rfc5424">RFC 5424</button>
+              <button type="button" class="btn sm" data-skel="rfc3164">RFC 3164</button>
+              <button type="button" class="btn sm" data-skel="raw">仅正文</button>
+            </div>
+          </div>
+
+          <!-- 字段网格 -->
+          <div class="grid g4 mt12 only-head" id="headGrid">
+            <label class="fld"><span>Facility（设备类型）</span>
+              <select id="facility"></select>
+              <span class="example">现场多为 <b>local0(16)</b> / local7(23)</span></label>
+            <label class="fld"><span>Severity（级别）</span>
+              <select id="severity"></select>
+              <span class="example">该类日志的默认级别，如 info</span></label>
+            <label class="fld"><span>主机名 HOSTNAME</span>
+              <input id="hostname" value="出口防火墙" />
+              <span class="example">示例：<b>出口防火墙</b></span></label>
+            <label class="fld"><span>标签 / APP-NAME</span>
+              <input id="appname" value="出口防火墙" />
+              <span class="example">5424 为 APP-NAME；3164 为 TAG，可与主机名相同</span></label>
+
+            <label class="fld only5424"><span>进程 ID PROCID</span>
+              <input id="procid" value="9828" placeholder="没有可填 -" />
+              <span class="example">示例：<b>9828</b>；无进程号填 -</span></label>
+            <label class="fld only5424"><span>消息 ID MSGID</span>
+              <input id="msgid" value="-" />
+              <span class="example">一般保持 <b>-</b></span></label>
+            <label class="fld only5424"><span>结构化数据 SD</span>
+              <input id="sd" value="-" />
+              <span class="example">无 SD 时保持 <b>-</b></span></label>
+            <label class="fld only3164"><span>进程 PID（可选）</span>
+              <input id="pid3164" value="" placeholder="如 9828，留空则不输出 [pid]" />
+              <span class="example">3164 形如 <b>TAG[9828]:</b></span></label>
+            <label class="fld"><span>时间戳</span>
+              <input value="发送时自动取当前时间" disabled style="color:var(--faint);background:var(--inset)" /></label>
+          </div>
+
+          <!-- 实时首条报文 -->
+          <div class="live"><span class="cap">实时报文预览（第一条，随输入变化）</span><span id="liveMsg"></span></div>
+        </section>
+
+        <!-- ④ 消息内容 -->
+        <section class="card">
+          <div class="card-h"><span class="no">3</span><h2>消息内容</h2>
+            <span class="sub">每行一条，发送时随机选取；可直接粘贴设备原始键值对</span>
+            <div class="right">
+              <select id="preset" class="btn sm" style="padding:4px 10px">
+                <option value="">插入常见场景…</option>
+                <option value="ifdown">接口 Down</option>
+                <option value="bgp">BGP 状态变化</option>
+                <option value="authfail">登录认证失败</option>
+                <option value="dns">DNS 查询（防火墙键值对）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="varg-label">点选变量插入（发送时替换为动态值）</div>
+          <div class="chips" id="chips">
+            <button class="chip">{ifname}</button><button class="chip">{port}</button>
+            <button class="chip">{ip}</button><button class="chip">{ip_src}</button>
+            <button class="chip">{ip_dst}</button><button class="chip">{domain}</button>
+            <button class="chip">{action}</button><button class="chip">{session_id}</button>
+            <button class="chip">{seq}</button><button class="chip">{ts}</button>
+          </div>
+
+          <textarea id="body" style="margin-top:10px;min-height:150px"></textarea>
+
+          <div class="preview-box">
+            <div class="cap">正文效果（变量示例替换）</div>
+            <div class="body" id="bodyPreview"></div>
+          </div>
+
+          <details class="adv" style="margin-top:12px;border-color:var(--divider)">
+            <summary><span class="arrow">›</span> 多条混发、级别与权重（可选）</summary>
+            <div class="adv-body" style="border-top:1px solid var(--divider);padding-top:10px">
+              <p class="example" style="margin:6px 0 0">每行末尾可加 <b>| 级别 | 权重</b>，例如 <code>… link down | 3 | 2</code>；不写则使用上方默认级别，权重为 1。</p>
+            </div>
+          </details>
+        </section>
+
+        <!-- ⑤ 发送节奏 -->
+        <section class="card">
+          <div class="card-h"><span class="no">4</span><h2>发送节奏</h2><span class="sub">发多快、什么时候停</span></div>
+          <div class="mt12">
+            <div class="seg" id="stopSeg">
+              <button type="button" data-mode="continuous" class="on">持续发送</button>
+              <button type="button" data-mode="count">按总条数</button>
+              <button type="button" data-mode="duration">按时长</button>
+            </div>
+          </div>
+          <div class="grid g3 mt12">
+            <label class="fld"><span>速率（条/秒）</span><input id="rate" value="20" inputmode="numeric" /></label>
+            <label class="fld only-count"><span>总条数（发完即停）</span><input id="maxCount" value="100" inputmode="numeric" /></label>
+            <label class="fld only-duration"><span>时长（秒）</span><input id="duration" value="60" inputmode="numeric" /></label>
+          </div>
+          <div class="pace-hint" id="paceHint"></div>
+        </section>
+
+        <!-- 高级：异常测试 / 字节仿真 -->
+        <details class="adv" id="advTest">
+          <summary><span class="arrow">›</span> 异常报文测试与字节仿真（仅测试 / 抓包对齐用）</summary>
+          <div class="adv-body">
+            <div class="switch-row" style="margin-top:12px;align-items:flex-start">
+              <div class="switch" id="swChaos" style="margin-top:2px"></div>
+              <div>
+                <b>注入异常报文</b>
+                <div class="example">按比例发送“无法解析 / 非法 PRI / 尾部截断”的报文，用于验证接收端的容错与错误计数。<b>模拟正常设备时请保持关闭。</b></div>
+              </div>
+            </div>
+
+            <div id="chaosPanel" style="display:none">
+              <div class="skel-row">
+                <span class="lab">快捷预设：</span>
+                <button type="button" class="btn sm chaos-preset" data-p="0.05,0.03,0.02">少量混合异常</button>
+                <button type="button" class="btn sm chaos-preset" data-p="0,0,0.10">弱网截断 10%</button>
+                <button type="button" class="btn sm chaos-preset" data-p="0,0.10,0">非法 PRI 10%</button>
+                <button type="button" class="btn sm chaos-preset" data-p="0,0,0">全部关闭</button>
+              </div>
+              <div class="grid g3 mt12">
+                <label class="fld"><span>非标准行 <b class="pct" id="vNonStd">0%</b></span>
+                  <input type="range" min="0" max="50" step="1" value="0" id="rNonStd" /></label>
+                <label class="fld"><span>非法 PRI <b class="pct" id="vBadPri">0%</b></span>
+                  <input type="range" min="0" max="50" step="1" value="0" id="rBadPri" /></label>
+                <label class="fld"><span>尾部截断 <b class="pct" id="vTrunc">0%</b></span>
+                  <input type="range" min="0" max="50" step="1" value="0" id="rTrunc" /></label>
+              </div>
+              <p class="example" style="margin:8px 0 0">三类按概率叠加，其余为正常报文；比例为发送时随机注入，批量预览展示的是正常格式样例。</p>
+            </div>
+
+            <div class="adv-sep"></div>
+
+            <div class="switch-row" style="align-items:flex-start">
+              <div class="switch" id="swBom" style="margin-top:2px"></div>
+              <div>
+                <b>消息体前加 UTF-8 BOM</b>
+                <div class="example">对齐部分防火墙导出 / 抓包中正文开头的 <code>EF BB BF</code> 字节（RFC5424 下位于 MSG 开头）。</div>
+              </div>
+            </div>
+
+            <div class="grid g2 mt12">
+              <label class="fld"><span>syslog 头时间戳来源<span class="soon-tag">回放增强</span></span>
+                <select id="tsMode">
+                  <option value="now">发送当前时间（默认）</option>
+                  <option value="body">取正文中的 time 字段（回放历史日志）</option>
+                  <option value="fixed">固定起始时间…</option>
+                </select>
+                <span class="example" id="tsHint">选择“正文 time”后，将用 <code>time="Unix秒"</code> 生成头部时间，批量逐条递增。</span>
+              </label>
+              <label class="fld only-fixed"><span>固定起始时间</span>
+                <input id="fixedTs" value="2024-09-10T19:14:55+08:00" />
+                <span class="example">后续报文按序号每秒递增。</span></label>
+            </div>
+          </div>
+        </details>
+
+        <div style="display:flex;gap:10px;justify-content:flex-end;padding:2px 0 10px">
+          <button class="btn">删除配置档</button>
+          <button class="btn">保存配置档</button>
+          <button class="btn primary" id="btnPreview">👁 预览本次生成的报文</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- 预览弹窗 -->
+<div class="mask" id="mask">
+  <div class="modal">
+    <div class="modal-h">
+      <h3>报文预览</h3>
+      <span class="sub">按当前配置与模板在本地生成，<b>不会发送</b></span>
+      <div class="top-actions" style="margin-left:auto">
+        <select id="modalCount" class="btn sm"><option>10</option><option selected>20</option><option>50</option><option>100</option></select>
+        <button class="btn sm" id="copyAll">复制全部</button>
+        <button class="btn sm" id="closeModal">关闭</button>
+      </div>
+    </div>
+    <div class="modal-b">
+      <div class="sum-chips" style="margin-bottom:12px">
+        <span>目标 <b id="sumTarget"></b></span>
+        <span>格式 <b id="sumFmt"></b></span>
+        <span>共 <b id="sumCount"></b> 条</span>
+        <span>级别 <b id="sumSev"></b></span>
+      </div>
+      <div id="msgList"></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const FAC = ["kern","user","mail","daemon","auth","syslog","lpr","news","uucp","cron","authpriv","ftp","ntp","audit","alert","clock","local0","local1","local2","local3","local4","local5","local6","local7"];
+const SEV = ["emerg","alert","crit","err","warning","notice","info","debug"];
+const SEVCLS = ["err","err","err","err","warn","warn","info","info"];
+
+// 现场真实消息体（默认填入，便于直接对照 <134> 效果）
+const FIELD_BODY = `devid="3" dname="出口防火墙" serial="xxxxxxx" vsys="root-vsys" time="1725966895" type="dns" session_id="7550921" module="dns" severity="info" duration="0" addr_src="10.0.0.x" addr_dst="4.x.x.x" nataddr_src="::" nataddr_dst="::" port_src="59600" port_dst="53" natport_src="0" natport_dst="0" action="permit" appname="DNS" rule="VPN_xxxxxx汉" proto="UDP" session_time="2475" sess_dev_id="0" sess_nth="3" zone_src="trust" zone_dst="trust" locale_src="内网" locale_dst="美国" user_src="" user_dst="" app_category="APP_NETWORK" app_risk="4" asset_os_src="" asset_os_dst="" asset_name_src="" asset_name_dst="" asset_type_src="" asset_type_dst="" focus_type="NO" non_standard_port="NO" dns_domain="self.events.data.microsoft.com" dns_host="0.0.0.0" dns_type="A" dns_cname="" dns_ttl="0" dns_rcode="5" dns_mx="" dns_txt="" dns_resp="response" dns_trans_id="20791" timestamp="1725966895948" dns_rr_code="1" dns_rr_value="" dns_len="48"`;
+$("body").value = FIELD_BODY;
+
+// 初始化下拉
+FAC.forEach((n,i)=>{const o=document.createElement("option");o.value=i;o.textContent=`${i} · ${n}`;if(i===16)o.selected=true;$("facility").appendChild(o)});
+SEV.forEach((n,i)=>{const o=document.createElement("option");o.value=i;o.textContent=`${i} · ${n}`;if(i===6)o.selected=true;$("severity").appendChild(o)});
+
+let bomOn=false;
+$("swBom").onclick=function(){bomOn=!bomOn;this.classList.toggle("on",bomOn);render()};
+
+/* 停止方式：持续 / 总条数 / 时长 */
+function paceInfo(){
+  const rate=+ $("rate").value||0;
+  const mode=document.body.dataset.stop;
+  if(rate<=0) return {warn:"请填写大于 0 的速率（条/秒）。"};
+  if(mode==="count"){
+    const n=Math.floor(+$("maxCount").value||0);
+    if(n<=0) return {warn:"请填写大于 0 的总条数。"};
+    return {html:`共 <b>${n}</b> 条，约 <b>${(n/rate).toFixed(1)}</b> 秒发完（${rate} 条/秒）。`};
+  }
+  if(mode==="duration"){
+    const d=+ $("duration").value||0;
+    if(d<=0) return {warn:"时长需大于 0 秒；若要一直发送请选择“持续发送”。"};
+    return {html:`持续 <b>${d}</b> 秒，约发送 <b>${Math.round(rate*d)}</b> 条（${rate} 条/秒）。`};
+  }
+  return {html:`将以 <b>${rate}</b> 条/秒持续发送，直到手动停止。`};
+}
+function updatePace(){
+  const el=$("paceHint"),r=paceInfo();
+  el.classList.toggle("warn",!!r.warn);
+  if(r.warn){el.textContent=r.warn;}else{el.innerHTML=r.html;}
+}
+$("stopSeg").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+  $("stopSeg").querySelectorAll("button").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on");
+  document.body.dataset.stop=b.dataset.mode;
+  updatePace();
+});
+["rate","maxCount","duration"].forEach(id=>$(id).addEventListener("input",updatePace));
+updatePace();
+
+/* 异常注入：开关 + 比例 + 预设 */
+const chaos={nonstd:0,badpri:0,trunc:0};
+function syncChaosLabels(){
+  $("vNonStd").textContent=Math.round(chaos.nonstd*100)+"%";
+  $("vBadPri").textContent=Math.round(chaos.badpri*100)+"%";
+  $("vTrunc").textContent=Math.round(chaos.trunc*100)+"%";
+}
+$("swChaos").onclick=function(){
+  const on=this.classList.toggle("on");
+  $("chaosPanel").style.display=on?"block":"none";
+  if(!on){
+    chaos.nonstd=chaos.badpri=chaos.trunc=0;
+    ["rNonStd","rBadPri","rTrunc"].forEach(id=>$(id).value=0);
+    syncChaosLabels();
+  }
+};
+[["rNonStd","nonstd"],["rBadPri","badpri"],["rTrunc","trunc"]].forEach(([id,k])=>{
+  $(id).addEventListener("input",e=>{chaos[k]=(+e.target.value)/100;syncChaosLabels();});
+});
+document.querySelectorAll(".chaos-preset").forEach(b=>b.onclick=()=>{
+  const [n,p,t]=b.dataset.p.split(",").map(Number);
+  chaos.nonstd=n;chaos.badpri=p;chaos.trunc=t;
+  $("rNonStd").value=Math.round(n*100);
+  $("rBadPri").value=Math.round(p*100);
+  $("rTrunc").value=Math.round(t*100);
+  syncChaosLabels();
+});
+syncChaosLabels();
+
+/* 时间戳来源：当前 / 正文 time 字段 / 固定 */
+function bodyEpoch(){const m=firstBody().match(/\btime="(\d{10})"/);return m?+m[1]:null;}
+function baseDate(){
+  const mode=$("tsMode").value;
+  if(mode==="body"){const e=bodyEpoch();if(e)return new Date(e*1000);}
+  if(mode==="fixed"){const t=Date.parse($("fixedTs").value);if(!Number.isNaN(t))return new Date(t);}
+  return new Date();
+}
+function updateTsHint(){
+  const mode=$("tsMode").value;
+  if(mode==="body"){
+    const e=bodyEpoch();
+    $("tsHint").innerHTML=e
+      ? `已从正文解析到 <code>time="${e}"</code>（${new Date(e*1000).toLocaleString()}），将据此生成头部时间。`
+      : `当前正文未找到 <code>time="10位秒级时间戳"</code>，将回退为当前时间。`;
+  }else if(mode==="fixed"){
+    $("tsHint").textContent="使用右侧指定的起始时间，后续报文按序号每秒递增。";
+  }else{
+    $("tsHint").textContent="默认取每条报文实际发送的当前时间。";
+  }
+}
+$("tsMode").onchange=function(){document.body.dataset.ts=this.value;updateTsHint();render();};
+$("fixedTs").addEventListener("input",render);
+updateTsHint();
+
+// 自定义模板默认骨架
+const SKEL={
+  rfc5424:"{pri}1 {ts} {hostname} {app} {procid} {msgid} {sd} {body}",
+  rfc3164:"{pri}{ts3164} {hostname} {app}: {body}",
+  raw:"{body}"
+};
+$("customTpl").value=SKEL.rfc5424;
+
+const FMT_LABEL={rfc5424:"RFC 5424",rfc3164:"RFC 3164",raw:"Raw 纯正文",custom:"自定义模板"};
+const FMT_DESC={
+  rfc5424:"RFC5424 字段顺序：<PRI> 版本 时间 主机名 APP-NAME PROCID MSGID SD 正文；时间戳与 PRI 自动生成，下方彩条即实际排列。",
+  rfc3164:"RFC3164 传统格式：<PRI>时间 主机 TAG: 正文；PID 可选，下方彩条即实际排列。",
+  raw:"Raw 模式不添加 <PRI>、时间和主机头，发送内容就是下方“消息内容”的正文（可含变量），适合自定义采集端口或调试。",
+  custom:"用整行模板自由编排头部与正文，适合厂商私有格式；{body} 引用下方选中的正文，头部值取下方表单。"
+};
+
+// 格式切换
+$("fmt").onchange=function(){document.body.dataset.fmt=this.value;render()};
+
+// 自定义模板占位符 / 骨架
+function appendToken(ta,tok){ta.value=(ta.value?ta.value.replace(/\s*$/,"")+" ":"")+tok}
+$("headChips").querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
+  appendToken($("customTpl"),c.textContent);render();$("customTpl").focus();
+});
+document.querySelectorAll("[data-skel]").forEach(b=>b.onclick=()=>{
+  $("customTpl").value=SKEL[b.dataset.skel]||"{body}";render();
+});
+
+// 变量追加
+$("chips").querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
+  const ta=$("body");ta.value=(ta.value?ta.value.replace(/\s*$/,"")+" ":"")+c.textContent;render();ta.focus();
+});
+
+// 场景
+$("preset").onchange=function(){
+  const map={
+    ifdown:'interface {ifname} link down, line protocol down (port {port}) | 3',
+    bgp:'BGP neighbor {ip} changed state to {bgpstate} | 4',
+    authfail:'sshd: authentication failed for user admin from {ip_src} port {port_src} | 4',
+    dns:FIELD_BODY
+  };
+  if(map[this.value]){const ta=$("body");ta.value=(ta.value.trim()?ta.value.replace(/\n?$/,"\n"):"")+map[this.value];render()}
+  this.value="";
+};
+
+// 时间
+function pad(n,l=2){return String(n).padStart(l,"0")}
+function ts5424(d){
+  const off=-d.getTimezoneOffset(),sg=off>=0?"+":"-",oh=pad(Math.abs(off)/60|0),om=pad(Math.abs(off)%60);
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(),3)}000${sg}${oh}:${om}`;
+}
+function ts3164(d){
+  const m=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()];
+  return `${m} ${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+// 取第一条正文（去掉 | sev | weight）
+function firstBody(){
+  for(const raw of $("body").value.split("\n")){
+    const ln=raw.trim();if(!ln)continue;
+    return ln.split("|")[0].trim();
+  }
+  return "";
+}
+function currentSev(){
+  // 若首行带 | n，用行内级别，否则用默认
+  for(const raw of $("body").value.split("\n")){
+    const ln=raw.trim();if(!ln)continue;
+    const p=ln.split("|");if(p[1]&&/^\s*[0-7]\s*$/.test(p[1]))return +p[1];
+    break;
+  }
+  return +$("severity").value;
+}
+
+const SAMPLES={ifname:"GigabitEthernet0/1",port:"59600",ip:"203.0.113.9",ip_src:"10.0.0.x",ip_dst:"4.x.x.x",domain:"self.events.data.microsoft.com",action:"permit",session_id:"7550921",bgpstate:"Established",port_src:"59600"};
+function applyVars(s,m){return (s||"").replace(/\{(\w+)\}/g,(x,k)=>Object.prototype.hasOwnProperty.call(m,k)?m[k]:x)}
+function nv(v,fb){v=(v==null?"":String(v)).trim();return v||fb}
+
+function makeCtx(seq,date){
+  const fac=+$("facility").value, sev=currentSev(), pri=fac*8+sev;
+  const body=applyVars(firstBody(),Object.assign(
+    {seq:String(seq),ts:ts5424(date),ts3164:ts3164(date)},SAMPLES));
+  return {
+    fmt:document.body.dataset.fmt,fac,sev,pri,priTok:`<${pri}>`,
+    ts:ts5424(date),ts3164:ts3164(date),
+    hostname:nv($("hostname").value,"-"),
+    app:nv($("appname").value,"-"),
+    procid:nv($("procid").value,"-"),
+    msgid:nv($("msgid").value,"-"),
+    sd:nv($("sd").value,"-"),
+    pid:($("pid3164").value||"").trim(),
+    body,bom:bomOn?"\uFEFF":""
+  };
+}
+
+function buildMessage(seq,date){
+  const c=makeCtx(seq,date);
+  if(c.fmt==="raw") return c.bom+c.body;
+  if(c.fmt==="rfc3164"){
+    const tag=c.app+(c.pid?`[${c.pid}]`:"");
+    return `${c.priTok}${c.ts3164} ${c.hostname} ${tag}: ${c.bom}${c.body}`;
+  }
+  if(c.fmt==="custom"){
+    const tpl=$("customTpl").value||"{body}";
+    return applyVars(tpl,{
+      pri:c.priTok,facility:c.fac,severity:c.sev,ts:c.ts,ts3164:c.ts3164,
+      hostname:c.hostname,app:c.app,procid:c.procid,msgid:c.msgid,sd:c.sd,
+      body:c.bom+c.body
+    });
+  }
+  return `${c.priTok}1 ${c.ts} ${c.hostname} ${c.app} ${c.procid} ${c.msgid} ${c.sd} ${c.bom}${c.body}`;
+}
+
+// 结构条
+function seg(cls,k,v,title){return `<span class="tok ${cls}" title="${title||""}">${k?`<span class="k">${k}</span>`:""}${escapeHtml(String(v))}</span>`}
+function litHtml(s){return `<span class="lit">${escapeHtml(s)}</span>`}
+function escapeHtml(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+
+const TOK_CLS={pri:"t-pri",ts:"t-ts",ts3164:"t-ts",hostname:"t-host",app:"t-app",
+  procid:"t-proc",msgid:"t-mid",sd:"t-sd",body:"t-msg",facility:"t-pri",severity:"t-pri"};
+
+function tplToStruct(tpl,c){
+  if(!tpl.trim()) return litHtml("（模板为空，至少需要 {body}）");
+  let out="",last=0;const re=/\{(\w+)\}/g;let m;
+  while((m=re.exec(tpl))){
+    if(m.index>last) out+=litHtml(tpl.slice(last,m.index));
+    const k=m[1];let v;
+    if(k==="pri")v=c.priTok;
+    else if(k==="body")v=c.body.slice(0,80);
+    else if(k in c)v=c[k];
+    else v=m[0];
+    out+=seg(TOK_CLS[k]||"t-mid",k==="body"?"MSG":k.toUpperCase(),String(v).slice(0,80));
+    last=m.index+m[0].length;
+  }
+  if(last<tpl.length) out+=litHtml(tpl.slice(last));
+  return out;
+}
+
+function renderStruct(){
+  const c=makeCtx(1,baseDate());
+  $("fmtDesc").textContent=FMT_DESC[c.fmt]||FMT_DESC.rfc5424;
+  const bar=$("structBar");
+
+  if(c.fmt==="custom"){
+    bar.innerHTML=tplToStruct($("customTpl").value,c);
+  }else if(c.fmt!=="raw"){
+    let h=seg("t-pri","PRI",c.priTok);
+    if(c.fmt==="rfc5424"){
+      h+=seg("t-ver","VER","1");
+      h+=seg("t-ts","TS",c.ts);
+    }else{
+      h+=seg("t-ts","TS",c.ts3164);
+    }
+    h+=seg("t-host","HOST",c.hostname);
+    h+=seg("t-app","APP",c.app);
+    if(c.fmt==="rfc5424"){
+      h+=seg("t-proc","PID",c.procid);
+      h+=seg("t-mid","MSGID",c.msgid);
+      h+=seg("t-sd","SD",c.sd);
+    }else if(c.pid){
+      h+=seg("t-proc","PID",`[${c.pid}]`);
+    }
+    if(bomOn)h+=seg("t-bom","","BOM");
+    h+=`<span class="sep">│</span>`;
+    h+=seg("t-msg","MSG",c.body.slice(0,80)+(c.body.length>80?"…":""));
+    bar.innerHTML=h;
+  }
+
+  $("priCalc").textContent=`${c.fac}×8+${c.sev}`;
+  $("priVal").textContent=c.pri;
+  $("priMean").textContent=`对应 ${c.priTok}，${FAC[c.fac]} · ${SEV[c.sev]}`;
+  $("liveMsg").textContent=buildMessage(1,baseDate());
+  $("bodyPreview").textContent=c.body||"填写消息后这里显示正文效果。";
+}
+
+document.querySelectorAll("input,select,textarea").forEach(el=>{
+  if(["cfgName"].includes(el.id))return;
+  el.addEventListener("input",render);el.addEventListener("change",render);
+});
+render();
+
+// 预览弹窗
+const mask=$("mask");
+function openPreview(){
+  const n=Math.max(1,Math.min(200,+( $("modalCount").value||20)));
+  const base=baseDate();
+  const fmt=document.body.dataset.fmt;
+  $("sumTarget").textContent=`${$("host").value}:${$("port").value}/${$("proto").value}`;
+  $("sumFmt").textContent=FMT_LABEL[fmt]||fmt;
+  $("sumCount").textContent=n;
+  $("sumSev").textContent= fmt==="raw" ? "无 PRI 头" : `${SEV[currentSev()]} (${currentSev()})`;
+  const list=$("msgList");list.innerHTML="";
+  for(let i=1;i<=n;i++){
+    const d=new Date(base.getTime()+i*1000);
+    const c=makeCtx(i,d);
+    const msg=buildMessage(i,d);
+    const badge = fmt==="raw"
+      ? `<span class="sev sev-info">RAW</span>`
+      : `<span class="sev sev-${SEVCLS[c.sev]}">${SEV[c.sev]}</span>`;
+    const bytes=new TextEncoder().encode(msg).length;
+    const div=document.createElement("div");div.className="msg";
+    div.innerHTML=`<div class="msg-h">
+        <span class="seq">#${String(i).padStart(3,"0")}</span>
+        ${badge}
+        <span class="len">${bytes} 字节</span>
+      </div><pre>${escapeHtml(msg)}</pre>`;
+    list.appendChild(div);
+  }
+  mask.classList.add("show");
+}
+$("btnPreview").onclick=openPreview;
+$("closeModal").onclick=()=>mask.classList.remove("show");
+mask.onclick=e=>{if(e.target===mask)mask.classList.remove("show")};
+$("modalCount").onchange=openPreview;
+$("copyAll").onclick=()=>{
+  const texts=[...$("msgList").querySelectorAll("pre")].map(p=>p.textContent).join("\n");
+  navigator.clipboard.writeText(texts).then(()=>toast("已复制全部报文"));
+};
+let tt;function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("show"),1800)}
+
+/* ============ 现场示例：点击按钮解析并填充 ============ */
+let lastParsed=null;
+function stripBom(s){return (s&&s.charCodeAt(0)===0xFEFF)?s.slice(1):s;}
+
+function parseSyslog(raw){
+  const s=String(raw||"").replace(/\r?\n\s*$/,"").trim();
+  const priM=s.match(/^<(\d{1,3})>/);
+  if(!priM) return null;
+  const pri=+priM[1];
+  const fac=Math.floor(pri/8), sev=pri%8;
+  let rest=s.slice(priM[0].length);
+
+  // RFC5424：VERSION TIMESTAMP HOSTNAME APP-NAME PROCID MSGID STRUCTURED-DATA MSG
+  if(/^\d+\s/.test(rest)){
+    const m=rest.match(/^(\d+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s?([\s\S]*)$/);
+    if(m){
+      const rawBody=m[8]||"";
+      const body=stripBom(rawBody);
+      return {fmt:"rfc5424",fac,sev,ts:m[2],host:m[3],app:m[4],
+        procid:m[5],msgid:m[6],sd:m[7],body,bom:body!==rawBody};
+    }
+  }
+  // RFC3164：TIMESTAMP HOST TAG[PID]: MSG
+  const m3=rest.match(/^([A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})\s+(\S+)\s+([^:\[\s]+)(?:\[(\d+)\])?:\s?([\s\S]*)$/);
+  if(m3){
+    const rawBody=m3[5]||"";
+    const body=stripBom(rawBody);
+    return {fmt:"rfc3164",fac,sev,ts:m3[1],host:m3[2],app:m3[3],pid:m3[4]||"",
+      body,bom:body!==rawBody};
+  }
+  return null;
+}
+
+/* ---- 正文结构分析：KV / JSON / CEF / LEEF / 纯文本 ---- */
+function parseKV(text){
+  const map={};let count=0;
+  const re=/([A-Za-z_][\w.\-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))/g;
+  let m;
+  while((m=re.exec(text))){map[m[1]]=m[2]??m[3]??m[4]??"";count++;}
+  return {map,count};
+}
+function flatVal(v){
+  if(v==null)return"";
+  if(typeof v==="object"){try{return JSON.stringify(v)}catch(e){return String(v)}}
+  return String(v);
+}
+function analyzeBody(body){
+  const b=(body||"").trim();
+  if(!b) return {kind:"empty",label:"空正文",cls:"ab-gray",fields:{},count:0};
+  if(b[0]==="{"||b[0]==="["){
+    try{
+      const o=JSON.parse(b);
+      if(o&&typeof o==="object"){
+        const f=Array.isArray(o)?{}:o;
+        return {kind:"json",label:"JSON",cls:"ab-green",fields:f,count:Object.keys(f).length};
+      }
+    }catch(e){/* 落到后续判定 */}
+  }
+  if(/^CEF:\d/.test(b)){
+    const parts=b.split("|");
+    const kv=parseKV(parts.slice(7).join("|"));
+    return {kind:"cef",label:"CEF",cls:"ab-purple",fields:kv.map,count:kv.count,
+      meta:{vendor:parts[1],product:parts[2],name:parts[5]}};
+  }
+  if(/^LEEF:\d/.test(b)){
+    const kv=parseKV(b);
+    return {kind:"leef",label:"LEEF",cls:"ab-purple",fields:kv.map,count:kv.count};
+  }
+  const kv=parseKV(b);
+  if(kv.count>=3) return {kind:"kv",label:"键值对 KV",cls:"ab-green",fields:kv.map,count:kv.count};
+  return {kind:"text",label:"非结构化文本",cls:"ab-gray",fields:{},count:0};
+}
+function inferBiz(f,a){
+  const hay=[f.type,f.module,f.appname,f.app_category,a.meta&&a.meta.name]
+    .filter(Boolean).join(" ").toLowerCase();
+  if(/dns|域名/.test(hay)||f.dns_domain) return "DNS 查询 / 解析日志";
+  if(/auth|login|登录|认证|ssh/.test(hay)) return "身份认证 / 登录日志";
+  if(/virus|threat|attack|ips|入侵|病毒|恶意/.test(hay)) return "威胁检测 / 安全事件";
+  if(f.url||f.http_method) return "Web 访问 / URL 日志";
+  if(f.addr_src&&f.addr_dst&&(f.action||f.proto||f.zone_src)) return "会话 / 访问控制日志";
+  if(f.nataddr_src||f.nataddr_dst) return "NAT 转换日志";
+  return null;
+}
+function sevName(v){
+  const s=String(v==null?"":v).trim().toLowerCase();
+  if(/^\d+$/.test(s)) return SEV[+s]||s;
+  return s;
+}
+
+function importReport(p){
+  const a=analyzeBody(p.body);
+  const f=a.fields||{};
+  const biz=inferBiz(f,a);
+  const bytes=new TextEncoder().encode(p.body||"").length;
+
+  const badges=[];
+  if(!p.bodyOnly){
+    badges.push(`<span class="ana-badge ab-blue">${p.fmt==="rfc5424"?"传输 · RFC 5424":"传输 · RFC 3164"}</span>`);
+  }else{
+    badges.push(`<span class="ana-badge ab-gray">未检测到 syslog 头 · 仅正文</span>`);
+  }
+  badges.push(`<span class="ana-badge ${a.cls}">正文 · ${escapeHtml(a.label)}</span>`);
+  if(biz) badges.push(`<span class="ana-badge ab-purple">${escapeHtml(biz)}</span>`);
+  badges.push(`<span class="ana-badge ab-gray">正文 ${bytes} 字节</span>`);
+
+  // 明细（报文头 + 字段表）默认折叠，避免把配置表单挤得过长
+  let detail="";
+  if(!p.bodyOnly){
+    const pri=`<${p.fac*8+p.sev}>`;
+    const head=[
+      ["PRI",`${pri} ${FAC[p.fac]||("fac"+p.fac)} · ${SEV[p.sev]||p.sev}`],
+      ["时间",p.ts],["主机 HOST",p.host],
+      [p.fmt==="rfc5424"?"APP-NAME":"TAG",p.app]
+    ];
+    if(p.fmt==="rfc5424") head.push(["PROCID",p.procid],["MSGID / SD",`${p.msgid} / ${p.sd}`]);
+    else if(p.pid) head.push(["PID",p.pid]);
+    detail+=`<div class="ana-sec-title">报文头</div><div class="ana-grid">`+
+      head.map(([k,v])=>`<div class="it">${k}<b>${escapeHtml(String(v))}</b></div>`).join("")+`</div>`;
+  }
+  const keys=Object.keys(f);
+  if(keys.length){
+    detail+=`<div class="ana-sec-title">正文字段 · ${keys.length} 个</div><div class="kv-table">`+
+      keys.map(k=>`<div class="kv-row"><span class="kv-k">${escapeHtml(k)}</span>`+
+        `<span class="kv-v">${escapeHtml(flatVal(f[k]))}</span></div>`).join("")+`</div>`;
+  }else if(p.body){
+    detail+=`<div class="ana-sec-title">正文预览</div>`+
+      `<div class="preview-box" style="margin-top:0">${escapeHtml(p.body.slice(0,600))}</div>`;
+  }
+
+  const hints=[];
+  if(p.parseWarn) hints.push(["warn","! ",p.parseWarn]);
+  if(p.bom) hints.push(["ok","✓","检测到正文开头的 UTF-8 BOM，已同步开启 BOM 仿真。"]);
+  if(!p.bodyOnly && p.fmt==="rfc5424"&&p.procid==="-")
+    hints.push(["info","i","PROCID 为标准占位 “-”；若抓包该位置实际是进程号（如 9828），可在下方补填以逐字节对齐。"]);
+  const bodySev=f.severity?sevName(f.severity):"";
+  if(!p.bodyOnly && bodySev && bodySev!==SEV[p.sev])
+    hints.push(["warn","! ",`PRI 级别为 <b>${SEV[p.sev]||p.sev}</b>，但正文 severity="${escapeHtml(String(f.severity))}"；设备两者可能不一致，发送以 PRI 为准。`]);
+  if(/^\d{10}$/.test(String(f.time||""))){
+    hints.push(["info","🕒",`正文 <code>time=${escapeHtml(String(f.time))}</code> 对应 ${new Date(+f.time*1000).toLocaleString()}。默认发送取当前时间，如需还原历史抓包，可将时间来源设为“正文 time”。`,
+      `<button type="button" class="btn sm" id="useBodyTs" style="margin-left:8px">设为正文时间回放</button>`]);
+  }
+  if(["kv","json","cef","leef"].includes(a.kind))
+    hints.push(["ok","✓",`已按 ${a.label} 解析，整段作为消息正文填充，字段值原样保留。`]);
+  if(a.kind==="text")
+    hints.push(["info","i","正文未呈现稳定的键值 / JSON / CEF 结构，将按纯文本填充。"]);
+
+  return `<div class="ana-badges">${badges.join("")}</div>`+
+    (detail?`<details class="kv-details"><summary>查看报文头与字段明细</summary>${detail}</details>`:"")+
+    (hints.length?`<div style="margin-top:8px">`+hints.map(([cls,ic,msg,act])=>
+      `<div class="ana-warn aw-${cls}"><span class="ic">${ic}</span><span>${msg}${act||""}</span></div>`).join("")+`</div>`:"");
+}
+
+function applyParsed(p){
+  if(!p.bodyOnly){
+    $("fmt").value=p.fmt;
+    document.body.dataset.fmt=p.fmt;
+    $("facility").value=String(p.fac);
+    $("severity").value=String(p.sev);
+    $("hostname").value=p.host;
+    $("appname").value=p.app;
+    if(p.fmt==="rfc5424"){
+      $("procid").value=p.procid;
+      $("msgid").value=p.msgid;
+      $("sd").value=p.sd;
+    }else{
+      $("pid3164").value=p.pid||"";
+    }
+  }
+  $("body").value=p.body;
+  bomOn=!!p.bom;
+  $("swBom").classList.toggle("on",bomOn);
+  updateTsHint();
+  render();
+}
+
+function handleAnalyzeFill(silent){
+  const raw=$("importText").value;
+  const box=$("importResult"), done=$("fillDone");
+  if(!raw.trim()){
+    box.style.display="none";done.classList.remove("show");lastParsed=null;
+    if(!silent) toast("请先粘贴报文或正文");
+    return;
+  }
+  let p=parseSyslog(raw);
+  if(!p){
+    // 识别不到完整 syslog 头时，退化为“仅正文”填充，不阻断使用
+    const trimmed=raw.replace(/\r?\n\s*$/,"").trim();
+    const bom=trimmed.charCodeAt(0)===0xFEFF;
+    p={bodyOnly:true,body:stripBom(trimmed),bom};
+    if(/^<[^>]{0,12}>/.test(trimmed)){
+      p.parseWarn="检测到类似 PRI 的前缀，但头部字段不完整；已先按纯正文填充，可在下方手动选择格式并补全头部。";
+    }
+  }
+  lastParsed=p;
+  box.className="preview-box import-ok";
+  box.style.display="block";
+  box.innerHTML=importReport(p);
+  applyParsed(p);
+  done.classList.add("show");
+  if(!silent){
+    toast(p.bodyOnly?"已按正文填充到“消息内容”":"已解析并填充，请核对后点“预览报文”");
+  }
+}
+
+$("importApply").onclick=()=>handleAnalyzeFill(false);
+$("sampleClear").onclick=()=>{
+  $("importText").value="";
+  $("importResult").style.display="none";
+  $("fillDone").classList.remove("show");
+  lastParsed=null;
+  $("importText").focus();
+};
+// 仅在用户改动输入时收起“已填充”提示，不做实时解析
+$("importText").addEventListener("input",()=>$("fillDone").classList.remove("show"));
+
+$("importResult").addEventListener("click",e=>{
+  if(e.target&&e.target.id==="useBodyTs"){
+    $("tsMode").value="body";
+    document.body.dataset.ts="body";
+    updateTsHint();render();
+    toast("时间来源已设为正文 time");
+  }
+});
+
+// 首屏预填一条现场示例并解析一次（仅为演示效果；实际均由按钮触发）
+const SAMPLE_FULL="<134>1 2024-09-10T19:14:55.000002+08:00 出口防火墙 出口防火墙 9828 - - \uFEFF"+FIELD_BODY;
+$("importText").value=SAMPLE_FULL;
+handleAnalyzeFill(true);
+
+// 手动改正文时，若时间来源为正文 time，同步提示
+$("body").addEventListener("input",()=>{if($("tsMode").value==="body")updateTsHint();});
+</script>
+</body>
+</html>

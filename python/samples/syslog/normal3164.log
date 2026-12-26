@@ -1,0 +1,5 @@
+<190>Dec 22 10:00:01 rt-01 BGP: neighbor 10.0.0.2 went to Established
+<190>Dec 22 10:00:02 rt-01 BGP: neighbor 10.0.0.2 went to Idle
+<191>Dec 22 10:00:03 rt-01 IF: interface Gi0/1 link down
+<190>Dec 22 10:00:04 rt-01 sshd[1234]: Accepted password for admin
+<189>Dec 22 10:00:05 rt-01 kernel: eth0: link up

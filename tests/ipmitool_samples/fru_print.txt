@@ -1,0 +1,13 @@
+FRU Device Description : Builtin FRU Device (ID 0)
+ Chassis Type          : Rack Mount Chassis
+ Chassis Part Number   : CH-1000
+ Board Mfg             : Contoso
+ Board Product         : X1000 Mainboard
+ Board Serial          : BRD-0001
+ Product Manufacturer  : Contoso
+ Product Name          : X1000 Server
+ Product Serial        : SN-2026-0001
+FRU Device Description : PSU1 (ID 1)
+ Board Mfg             : Contoso Power
+ Board Product         : PSU-800W
+ Product Name          : 800W PSU

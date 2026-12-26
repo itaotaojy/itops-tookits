@@ -1,0 +1,3 @@
+CPU0 Temp        45.000      degrees C   ok          na          na          na          85.000      90.000      na
+Fan 1            5200.000    RPM         ok          300.000     500.000     700.000     na          na          na
+PSU2 Status      0x01        discrete    ns          na          na          na          na          na          na
